@@ -1,0 +1,18 @@
+{
+  // tsconfig.test.json: lo usa ts-jest para traducir los tests (EVA3, J10).
+  // Hereda todo de tsconfig.app.json y cambia solo lo que Jest necesita.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    // Jest trabaja con módulos CommonJS (require), no con los de Vite.
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "verbatimModuleSyntax": false,
+    "esModuleInterop": true,
+    "noEmit": false,
+    "ignoreDeprecations": "6.0",
+    // Tipos de Jest (describe, test, expect) y de jest-dom (toBeInTheDocument)
+    "types": ["jest", "@testing-library/jest-dom", "node"]
+  },
+  "include": ["src"],
+  "exclude": []
+}

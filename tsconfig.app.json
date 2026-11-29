@@ -22,5 +22,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Los tests los revisa Jest (tsconfig.test.json), no el build de Vite (J10)
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/tests"]
 }
