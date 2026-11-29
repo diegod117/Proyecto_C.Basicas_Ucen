@@ -12,6 +12,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Recurso } from '../types/Recurso';
 import type { TipoEntrada } from '../types/CambioEstado';
+import { useUsuario } from '../context/ContextoUsuario';
 import { registrarEntrada } from '../services/movimientosService';
 import { validarEntrada, textoUnidadesMovimiento } from '../utils/movimientos';
 import { textoSubtipo } from '../utils/historial';
@@ -32,9 +33,10 @@ const listaTiposEntrada: TipoEntrada[] = ['adquisicion', 'prestamo', 'reposicion
 
 // Componente FormularioEntrada
 // Recibe: el recurso y la función para avisar que se guardó.
-// El usuario que hizo el cambio no se envía: Django lo sabe por el token (EVA3).
+// El usuario conectado (su nombre queda en el historial) lo lee con useUsuario().
 // Devuelve: el formulario "Registrar entrada".
 function FormularioEntrada(props: PropsFormularioEntrada) {
+  const usuario = useUsuario();
   const recurso = props.recurso;
 
   const [tipo, setTipo] = useState<TipoEntrada>('reposicion');
@@ -44,12 +46,12 @@ function FormularioEntrada(props: PropsFormularioEntrada) {
   const [numerosNuevos, setNumerosNuevos] = useState<string[]>([]);
   const [mensajeError, setMensajeError] = useState('');
   const [mensajeExito, setMensajeExito] = useState('');
-  // true mientras se espera al back: desactiva el botón para no guardar dos veces
+  // true mientras se espera a Firestore: desactiva el botón para no guardar dos veces
   const [guardando, setGuardando] = useState(false);
 
   // guardarEntrada
   // Recibe el evento del formulario. No devuelve nada.
-  // Es "async" porque el servicio guarda en el back (Django) y hay que esperarlo.
+  // Es "async" porque el servicio guarda en Firestore y hay que esperarlo.
   async function guardarEntrada(evento: FormEvent) {
     evento.preventDefault();
     setMensajeExito('');
@@ -63,7 +65,7 @@ function FormularioEntrada(props: PropsFormularioEntrada) {
     const cantidad = Number(cantidadTexto);
     setGuardando(true);
     const seGuardo = await registrarEntrada(
-      recurso.id, tipo, cantidad, fecha, observacion, numerosNuevos,
+      recurso.id, tipo, cantidad, fecha, observacion, numerosNuevos, usuario.nombre,
     );
     setGuardando(false);
 

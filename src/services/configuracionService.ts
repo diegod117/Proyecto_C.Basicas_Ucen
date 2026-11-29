@@ -1,99 +1,74 @@
 // configuracionService.ts
 // Servicio de la configuración del sistema: categorías de recursos, torres
-// y salas. Desde la EVA3 los datos vienen del back (Django) con pedirApi:
-// /api/categorias/, /api/torres/ y /api/salas/. Igual que antes, se guarda
-// una COPIA EN MEMORIA que se llena al iniciar sesión (cargarConfiguracion).
+// y salas. Igual que los otros servicios, guarda una COPIA EN MEMORIA de
+// las colecciones de Firestore "categorias", "torres" y "salas", que se
+// llena al iniciar sesión (cargarConfiguracion).
 // Las páginas leen la copia (obtener...) y agregan datos con agregar...
 // No hay funciones para borrar: un recurso o una reserva podría estar
-// usando esa categoría o sala (el back tampoco lo deja, responde 400).
+// usando esa categoría o sala.
 // Cubre: RF-08, RF-10, RNF-05 (agregar categorías, torres y salas sin programar)
-//        EVA3 J8 (conexión con el back)
 
-import { pedirApi, pedirTodasLasPaginas } from './api';
+import { collection, getDocs, doc, setDoc, writeBatch } from 'firebase/firestore';
+import { baseDatos } from './firebase';
 import type { Categoria, Torre, Sala } from '../types/Configuracion';
-import { crearClaveCategoria } from '../utils/configuracion';
-
-// Forma del JSON que entrega Django (snake_case, como en los serializers del back).
-// Solo se usan dentro de este archivo, para convertirlos a los tipos del front.
-interface CategoriaApi {
-  id: number;
-  nombre: string;
-  descripcion: string;
-  usa_stock_minimo: boolean;
-  usa_numero_serie: boolean;
-}
-
-interface TorreApi {
-  id: number;
-  letra: string;
-}
-
-interface SalaApi {
-  id: number;
-  torre: number; // id de la torre
-  torre_letra: string; // "B"
-  numero: string; // "307"
-  codigo: string; // "B307"
-}
+import { listaCategoriasPrueba, listaTorresPrueba, listaSalasPrueba } from '../data/configuracion';
 
 // Copias en memoria (parten vacías)
 const listaCategorias: Categoria[] = [];
 const listaTorres: Torre[] = [];
 const listaSalas: Sala[] = [];
 
-// convertirCategoria / convertirTorre / convertirSala ("adaptadores")
-// Reciben: un elemento tal como lo manda el back (unknown = forma desconocida).
-// Devuelven: el mismo dato con los nombres del front (camelCase).
-// La clave de la categoría no existe en el back: se calcula desde el nombre,
-// igual que cuando el encargado la crea (así "Instalación" → "instalacion").
-function convertirCategoria(datos: unknown): Categoria {
-  const categoriaApi = datos as CategoriaApi;
-  return {
-    id: categoriaApi.id,
-    clave: crearClaveCategoria(categoriaApi.nombre),
-    nombre: categoriaApi.nombre,
-    descripcion: categoriaApi.descripcion,
-    usaStockMinimo: categoriaApi.usa_stock_minimo,
-    usaNumeroSerie: categoriaApi.usa_numero_serie,
-  };
-}
-
-function convertirTorre(datos: unknown): Torre {
-  const torreApi = datos as TorreApi;
-  return { id: torreApi.id, letra: torreApi.letra };
-}
-
-function convertirSala(datos: unknown): Sala {
-  const salaApi = datos as SalaApi;
-  return {
-    id: salaApi.id,
-    codigo: salaApi.codigo,
-    torre: salaApi.torre_letra,
-    numero: salaApi.numero,
-  };
-}
-
 // cargarConfiguracion
-// No recibe nada. Pide las 3 listas al back (todas sus páginas) y llena las
-// copias en memoria. La llama cargarTodosLosDatos() al iniciar sesión.
-// Si el back falla, el ErrorApi sube hasta cargaDatos.ts, que muestra el aviso.
+// No recibe nada. Descarga las 3 colecciones y llena las copias en memoria.
+// Si una colección está vacía (primera vez), sube los datos de
+// src/data/configuracion.ts. La llama cargarTodosLosDatos() al iniciar sesión.
 export async function cargarConfiguracion(): Promise<void> {
-  const categorias = await pedirTodasLasPaginas('/categorias/');
-  const torres = await pedirTodasLasPaginas('/torres/');
-  const salas = await pedirTodasLasPaginas('/salas/');
-
-  // splice(0, largo) vacía la lista sin crear otra: todos siguen usando la misma
+  // --- Categorías ---
+  const categorias = await getDocs(collection(baseDatos, 'categorias'));
   listaCategorias.splice(0, listaCategorias.length);
-  for (const categoria of categorias) {
-    listaCategorias.push(convertirCategoria(categoria));
+  if (categorias.empty) {
+    const lote = writeBatch(baseDatos);
+    for (const categoria of listaCategoriasPrueba) {
+      lote.set(doc(baseDatos, 'categorias', categoria.clave), categoria);
+      listaCategorias.push(categoria);
+    }
+    await lote.commit();
+  } else {
+    for (const documento of categorias.docs) {
+      listaCategorias.push(documento.data() as Categoria);
+    }
   }
+
+  // --- Torres ---
+  const torres = await getDocs(collection(baseDatos, 'torres'));
   listaTorres.splice(0, listaTorres.length);
-  for (const torre of torres) {
-    listaTorres.push(convertirTorre(torre));
+  if (torres.empty) {
+    const lote = writeBatch(baseDatos);
+    for (const torre of listaTorresPrueba) {
+      lote.set(doc(baseDatos, 'torres', torre.letra), torre);
+      listaTorres.push(torre);
+    }
+    await lote.commit();
+  } else {
+    for (const documento of torres.docs) {
+      listaTorres.push(documento.data() as Torre);
+    }
   }
+
+  // --- Salas ---
+  const salas = await getDocs(collection(baseDatos, 'salas'));
   listaSalas.splice(0, listaSalas.length);
-  for (const sala of salas) {
-    listaSalas.push(convertirSala(sala));
+  if (salas.empty) {
+    const lote = writeBatch(baseDatos);
+    for (const sala of listaSalasPrueba) {
+      lote.set(doc(baseDatos, 'salas', sala.codigo), sala);
+      listaSalas.push(sala);
+    }
+    await lote.commit();
+  } else {
+    for (const documento of salas.docs) {
+      listaSalas.push(documento.data() as Sala);
+    }
   }
 
   ordenarListas();
@@ -153,92 +128,45 @@ export function obtenerCategoriaPorClave(clave: string): Categoria | undefined {
   return undefined;
 }
 
-// obtenerCategoriaPorId
-// Recibe: el id de Django de una categoría (viene en cada recurso).
-// Devuelve: la categoría, o undefined si no está en la memoria.
-export function obtenerCategoriaPorId(id: number): Categoria | undefined {
-  for (const categoria of listaCategorias) {
-    if (categoria.id === id) {
-      return categoria;
-    }
-  }
-  return undefined;
-}
-
-// obtenerIdSala
-// Recibe: la letra de la torre y el número de la sala (ej: 'B' y '307').
-// Devuelve: el id de Django de esa sala, o undefined si no existe.
-// El back pide el id de la sala para guardar o mover un recurso.
-export function obtenerIdSala(torre: string, numero: string): number | undefined {
-  for (const sala of listaSalas) {
-    if (sala.torre === torre && sala.numero === numero) {
-      return sala.id;
-    }
-  }
-  return undefined;
-}
-
-// buscarIdTorre
-// Recibe: la letra de una torre. Devuelve: su id de Django, o undefined.
-function buscarIdTorre(letra: string): number | undefined {
-  for (const torre of listaTorres) {
-    if (torre.letra === letra) {
-      return torre.id;
-    }
-  }
-  return undefined;
-}
-
 // agregarCategoria / agregarTorre / agregarSala
 // Reciben: el dato nuevo, YA VALIDADO (ver utils/configuracion.ts).
-// Devuelven: una promesa con true si el back lo guardó, o false si falló.
-// Primero se envía al back (POST) y, si funcionó, recién se agrega a la
-// copia en memoria lo que RESPONDIÓ el back (ya trae su id).
-// El detalle del error solo se ve en la consola (F12): el formulario
-// muestra su propio mensaje.
+// Devuelven: una promesa con true si Firestore lo guardó, o false si falló.
+// Igual que en los otros servicios: primero Firestore y, si funcionó,
+// recién se agrega a la copia en memoria.
+// setDoc usa la clave/letra/código como nombre del documento: si ya
+// existiera, sería una modificación y las reglas de Firestore la rechazan.
 export async function agregarCategoria(categoria: Categoria): Promise<boolean> {
   try {
-    const respuesta = await pedirApi('/categorias/', 'POST', {
-      nombre: categoria.nombre,
-      descripcion: categoria.descripcion,
-      usa_stock_minimo: categoria.usaStockMinimo,
-      usa_numero_serie: categoria.usaNumeroSerie === true,
-    });
-    listaCategorias.push(convertirCategoria(respuesta));
+    await setDoc(doc(baseDatos, 'categorias', categoria.clave), categoria);
   } catch (error) {
     console.error('Error al agregar la categoría:', error);
     return false;
   }
+  listaCategorias.push(categoria);
   ordenarListas();
   return true;
 }
 
 export async function agregarTorre(torre: Torre): Promise<boolean> {
   try {
-    const respuesta = await pedirApi('/torres/', 'POST', { letra: torre.letra });
-    listaTorres.push(convertirTorre(respuesta));
+    await setDoc(doc(baseDatos, 'torres', torre.letra), torre);
   } catch (error) {
     console.error('Error al agregar la torre:', error);
     return false;
   }
+  listaTorres.push(torre);
   ordenarListas();
   return true;
 }
 
 export async function agregarSala(sala: Sala): Promise<boolean> {
-  // El back no recibe la letra de la torre, sino su id
-  const idTorre = buscarIdTorre(sala.torre);
-  if (idTorre === undefined) {
-    console.error('Error al agregar la sala: no existe la torre ' + sala.torre);
-    return false;
-  }
   try {
-    const respuesta = await pedirApi('/salas/', 'POST', { torre: idTorre, numero: sala.numero });
-    listaSalas.push(convertirSala(respuesta));
+    await setDoc(doc(baseDatos, 'salas', sala.codigo), sala);
   } catch (error) {
     console.error('Error al agregar la sala:', error);
     return false;
   }
+  listaSalas.push(sala);
   ordenarListas();
   return true;
 }
