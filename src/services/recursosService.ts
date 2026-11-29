@@ -5,8 +5,8 @@
 // pedirApi. Las cantidades por estado las calcula el back: el front solo
 // las muestra y, después de cada cambio, vuelve a pedir el recurso.
 // Cubre: HU-01, RF-02 (consultar el inventario), agregar recursos nuevos
-//        (HU-11, HU-12 y HU-13), HU-16 (memoria para la carga desde Excel),
-//        EVA3 J8 (conexión con el back)
+//        (HU-11, HU-12 y HU-13), HU-16 (la carga desde Excel vuelve a pedir
+//        los recursos con cargarRecursos), EVA3 J8 y J9 (conexión con el back)
 
 // ¿Para qué sirve un "servicio"?
 // Las páginas no deberían saber DE DÓNDE vienen los datos. Antes venían de
@@ -86,23 +86,6 @@ export async function volverAPedirRecurso(id: number): Promise<void> {
   } else {
     Object.assign(recursoEnMemoria, recursoNuevo);
   }
-}
-
-// obtenerSiguienteIdRecurso / agregarRecursoEnMemoria
-// Las usa la carga desde Excel (importacionService), que todavía guarda en
-// Firestore. Se quitan o cambian en J9, cuando use /api/recursos/importar/.
-export function obtenerSiguienteIdRecurso(): number {
-  let mayorId = 0;
-  for (const recurso of listaRecursos) {
-    if (recurso.id > mayorId) {
-      mayorId = recurso.id;
-    }
-  }
-  return mayorId + 1;
-}
-
-export function agregarRecursoEnMemoria(recurso: Recurso): void {
-  listaRecursos.push(recurso);
 }
 
 // agregarRecurso
