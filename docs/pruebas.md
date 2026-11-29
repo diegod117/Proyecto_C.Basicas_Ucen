@@ -11,7 +11,7 @@ Tabla de todos los tests del front (EVA3, tarea D6 de `docs/plan-eva3.md`): arch
 ## Tests para la demo
 
 Cuatro tests rápidos y fáciles de explicar. Se corren desde la carpeta del front, sin el back encendido.
-Son de J10 y de D4; esta lista se actualiza cuando entre D5.
+Son de J10 y de D4.
 
 1. **Componente (React Testing Library):** al hacer clic en "Limpiar filtros", el componente llama a la función que le pasó la página (se revisa con `jest.fn()`, HU-01).
    `npx jest MensajeSinResultados -t "llama a onLimpiarFiltros"`
@@ -76,7 +76,7 @@ Pendiente (M4).
 
 ### 3.3 Diego (D4, D5)
 
-D4 (incidencias y alertas) — 10 tests. D5: pendiente.
+D4 (incidencias y alertas) — 10 tests. D5 (utils comunes) — 12 tests, en la segunda tabla.
 
 | Archivo | Test | Qué prueba | Cubre | Comando para correrlo solo |
 |---|---|---|---|---|
@@ -90,6 +90,23 @@ D4 (incidencias y alertas) — 10 tests. D5: pendiente.
 | `src/components/FormularioIncidencia.test.tsx` | si hay afectados y falta el detalle, avisa y no registra | Muestra el error, no llama al servicio y conserva la descripción | HU-04, CA-04.4 | `npx jest FormularioIncidencia -t "falta el detalle"` |
 | `src/components/FormularioIncidencia.test.tsx` | con los datos completos llama al servicio y avisa a la página | `agregarIncidencia` recibe el recurso, el id del docente y la descripción, y se avisa a la página | HU-04, RF-05, HU-10 | `npx jest FormularioIncidencia -t "datos completos"` |
 | `src/components/FormularioIncidencia.test.tsx` | si Django rechaza los datos, muestra su mensaje | El mensaje del error del back aparece en el formulario | HU-04, CA-04.4 | `npx jest FormularioIncidencia -t "Django rechaza"` |
+
+D5 (utils comunes). Los tests que dependen de la fecha de hoy congelan el reloj de Jest (`jest.useFakeTimers` y `jest.setSystemTime`).
+
+| Archivo | Test | Qué prueba | Cubre | Comando para correrlo solo |
+|---|---|---|---|---|
+| `src/utils/paginacion.test.ts` | redondea hacia arriba el total de páginas | 10 recursos de 9 en 9 son 2 páginas; 9 son 1 y 18 son 2 | HU-01, CA-01.3 | `npx jest paginacion -t "redondea"` |
+| `src/utils/paginacion.test.ts` | con la lista vacía hay 1 página y no trae recursos | Sin recursos hay 1 página y la página 1 viene vacía | HU-01, CA-01.4 | `npx jest paginacion -t "lista vacía"` |
+| `src/utils/paginacion.test.ts` | la primera página trae 9 y la última solo lo que sobra | Con 10 recursos, la página 1 trae los ids 1 a 9 y la página 2 solo el 10 | HU-01, CA-01.3 | `npx jest paginacion -t "la última solo"` |
+| `src/utils/paginacion.test.ts` | una página fuera de rango no trae recursos | La página 3 de 10 recursos viene vacía | HU-01 | `npx jest paginacion -t "fuera de rango"` |
+| `src/utils/filtrosInventario.test.ts` | prepararTextoParaBuscar quita mayúsculas, tildes y espacios | `"  Termómetro DIGITAL "` queda `"termometro digital"` | HU-01, RF-02 | `npx jest filtrosInventario -t "quita mayúsculas"` |
+| `src/utils/filtrosInventario.test.ts` | busca por nombre sin importar tildes ni mayúsculas | `"MULTIMETRO"` encuentra "Multímetro Fluke 87V"; un texto que no existe no encuentra nada | HU-01, RF-02 | `npx jest filtrosInventario -t "sin importar tildes"` |
+| `src/utils/filtrosInventario.test.ts` | sin filtros devuelve todo y los filtros se combinan | Sin filtros salen los 3; categoría + estado dañado deja solo el multímetro; con el laboratorio B308 no queda ninguno | HU-01, RF-02 | `npx jest filtrosInventario -t "se combinan"` |
+| `src/utils/filtrosInventario.test.ts` | hayFiltrosActivos solo es true si hay un filtro elegido | Un buscador con puros espacios no cuenta; una categoría elegida sí | HU-01 | `npx jest filtrosInventario -t "hayFiltrosActivos"` |
+| `src/utils/filtrosInventario.test.ts` | filtra por antigüedad con el reloj fijo | Con hoy = 31-10-2026: "Menos de 1 año" da el multímetro, "Más de 2 años" el termómetro, y el recurso sin fecha no sale | HU-13, RF-12, CA-13.3 | `npx jest filtrosInventario -t "antigüedad"` |
+| `src/utils/fechas.test.ts` | obtenerFechaActual arma AAAA-MM-DD HH:MM con ceros | Con el reloj en el 5 de marzo de 2026 a las 08:07 da `"2026-03-05 08:07"` | HU-10 | `npx jest fechas -t "con ceros"` |
+| `src/utils/fechas.test.ts` | obtenerFechaHoy devuelve solo la fecha | Con el mismo reloj da `"2026-03-05"` | HU-03, CA-03.3 | `npx jest fechas -t "solo la fecha"` |
+| `src/utils/fechas.test.ts` | formatearFechaApi deja AAAA-MM-DD HH:MM | La fecha de Django con zona horaria y con fracciones de segundo queda `"2026-10-01 11:25"` | HU-10 | `npx jest fechas -t "formatearFechaApi"` |
 
 <!-- ===== Fin Incidencias, alertas y utils (Diego) ===== -->
 
