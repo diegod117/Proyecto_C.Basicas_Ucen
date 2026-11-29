@@ -1,102 +1,38 @@
 // FormularioRecuperarContrasena.tsx
-// Formulario de "¿Olvidaste tu contraseña?": pide el correo y Firebase
-// envía un enlace para crear una contraseña nueva.
-// Se muestra en la página de ingreso, en el mismo lugar del
-// formulario normal. Usa las mismas clases login-* de FormularioIngreso.css
-// para que se vea igual (J42: su título pasó de h1 a h2, porque el único
-// h1 de la página es "LabCentral").
-// Cubre: inicio de sesión (sección 3.4 de requerimientos)
+// Aviso de "¿Olvidaste tu contraseña?".
+// Antes Firebase enviaba un correo con un enlace para crear una contraseña
+// nueva. Desde la EVA3 las cuentas están en Django, que no tiene ese envío
+// de correos: la contraseña la cambia el encargado del sistema (desde el
+// panel de administración de Django). Por eso aquí solo se explica qué hacer.
+// Se muestra en la página de ingreso, en el mismo lugar del formulario
+// normal, con las mismas clases login-* de FormularioIngreso.css.
+// Cubre: inicio de sesión (sección 3.4 de requerimientos), EVA3 (J7)
 
-import { useState } from 'react';
-import type { FormEvent } from 'react';
-import { enviarCorreoRecuperacion } from '../services/authService';
 import './FormularioRecuperarContrasena.css';
 
 interface PropsFormularioRecuperarContrasena {
-  // Correo que la persona ya había escrito en el login (puede venir vacío).
-  // Así no tiene que escribirlo de nuevo.
-  correoInicial: string;
-  // Función de PaginaLogin para volver al formulario de inicio de sesión
+  // Función de FormularioIngreso para volver al formulario de inicio de sesión
   onVolver: () => void;
 }
 
 // Componente FormularioRecuperarContrasena
-// Recibe: el correo inicial y la función para volver al login.
-// Devuelve: el formulario para recuperar la contraseña.
+// Recibe: la función para volver al login.
+// Devuelve: el aviso con los pasos para recuperar la contraseña.
 function FormularioRecuperarContrasena(props: PropsFormularioRecuperarContrasena) {
-  const [correo, setCorreo] = useState(props.correoInicial);
-  const [mensajeError, setMensajeError] = useState('');
-  // true cuando Firebase ya aceptó el pedido: se muestra el aviso verde
-  const [correoEnviado, setCorreoEnviado] = useState(false);
-  const [esperandoRespuesta, setEsperandoRespuesta] = useState(false);
-
-  // manejarEnvio
-  // Recibe el evento del formulario. No devuelve nada.
-  async function manejarEnvio(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-
-    if (correo.trim() === '') {
-      setMensajeError('Escribe tu correo.');
-      return;
-    }
-
-    setMensajeError('');
-    setEsperandoRespuesta(true);
-    const error = await enviarCorreoRecuperacion(correo.trim());
-    setEsperandoRespuesta(false);
-
-    if (error !== '') {
-      setMensajeError(error);
-    } else {
-      setCorreoEnviado(true);
-    }
-  }
-
-  let textoBoton = 'Enviar enlace';
-  if (esperandoRespuesta) {
-    textoBoton = 'Enviando...';
-  }
-
   return (
-    <form className="login-formulario" onSubmit={manejarEnvio}>
+    <div className="login-formulario">
       <h2 className="login-titulo">Recuperar contraseña</h2>
-      <p className="login-subtitulo">
-        Te enviaremos un enlace para crear una contraseña nueva.
+
+      <p className="recuperar-exito">
+        Pídele al encargado del laboratorio que te asigne una contraseña nueva.
+        Después podrás entrar con tu mismo correo.
       </p>
 
-      <label className="login-etiqueta" htmlFor="recuperar-correo">
-        Correo
-      </label>
-      <input
-        id="recuperar-correo"
-        className="login-input"
-        type="email"
-        autoComplete="email"
-        value={correo}
-        onChange={(evento) => setCorreo(evento.target.value)}
-      />
-
-      {mensajeError !== '' && <p className="login-error">{mensajeError}</p>}
-
-      {/* El mensaje es el mismo exista o no la cuenta: Firebase no nos
-          dice si el correo está registrado, para que nadie pueda
-          averiguar qué cuentas existen. */}
-      {correoEnviado && (
-        <p className="recuperar-exito">
-          Si el correo está registrado, te llegará un enlace para crear una
-          contraseña nueva. Revisa también la carpeta de spam.
-        </p>
-      )}
-
-      <button className="login-boton" type="submit" disabled={esperandoRespuesta}>
-        {textoBoton}
-      </button>
-
-      {/* type="button" para que este botón NO envíe el formulario */}
+      {/* type="button": es un botón común, no envía ningún formulario */}
       <button type="button" className="login-enlace" onClick={props.onVolver}>
         ← Volver al inicio de sesión
       </button>
-    </form>
+    </div>
   );
 }
 

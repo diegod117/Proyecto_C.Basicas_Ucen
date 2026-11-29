@@ -9,9 +9,9 @@
 export type RolUsuario = 'encargado' | 'docente' | 'departamento';
 
 // Datos del usuario que inició sesión.
-// Firebase Authentication solo nos dice el correo; el nombre, el rol y si
-// la cuenta está activa los guardamos en la colección "usuarios" de
-// Firestore (el documento se llama igual que el correo, en minúsculas).
+// Desde la EVA3 (J7) vienen de GET /api/usuarios/yo/ de Django: authService
+// los convierte a esta forma. (Configuración todavía lee la colección
+// "usuarios" de Firestore hasta J9.)
 export interface Usuario {
   correo: string; // en minúsculas, es el nombre del documento
   nombre: string; // es la llave que une al docente con sus reservas: no se cambia
