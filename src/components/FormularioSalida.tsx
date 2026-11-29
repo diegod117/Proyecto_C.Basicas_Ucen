@@ -11,7 +11,6 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Recurso, EstadoRecurso } from '../types/Recurso';
 import type { TipoSalida } from '../types/CambioEstado';
-import { useUsuario } from '../context/ContextoUsuario';
 import { registrarSalida } from '../services/movimientosService';
 import { validarSalida, textoUnidadesMovimiento } from '../utils/movimientos';
 import { textoSubtipo, estadoNuevoDeSalida } from '../utils/historial';
@@ -34,10 +33,9 @@ const listaEstadosOrigen: EstadoRecurso[] = ['disponible', 'en_uso', 'danado', '
 
 // Componente FormularioSalida
 // Recibe: el recurso y la función para avisar que se guardó.
-// El usuario conectado (su nombre queda en el historial) lo lee con useUsuario().
+// El usuario que hizo el cambio no se envía: Django lo sabe por el token (EVA3).
 // Devuelve: el formulario "Registrar salida".
 function FormularioSalida(props: PropsFormularioSalida) {
-  const usuario = useUsuario();
   const recurso = props.recurso;
 
   const [tipo, setTipo] = useState<TipoSalida>('dano_reparable');
@@ -51,7 +49,7 @@ function FormularioSalida(props: PropsFormularioSalida) {
 
   // guardarSalida
   // Recibe el evento del formulario. No devuelve nada.
-  // Es "async" porque el servicio guarda en Firestore y hay que esperarlo.
+  // Es "async" porque el servicio guarda en el back (Django) y hay que esperarlo.
   async function guardarSalida(evento: FormEvent) {
     evento.preventDefault();
     setMensajeExito('');
@@ -80,7 +78,7 @@ function FormularioSalida(props: PropsFormularioSalida) {
 
     setGuardando(true);
     const seGuardo = await registrarSalida(
-      recurso.id, tipo, numerosMarcados, estadoOrigen, cantidad, motivo, usuario.nombre,
+      recurso.id, tipo, numerosMarcados, estadoOrigen, cantidad, motivo,
     );
     setGuardando(false);
 

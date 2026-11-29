@@ -9,7 +9,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Recurso, DatosUbicacion } from '../types/Recurso';
-import { useUsuario } from '../context/ContextoUsuario';
 import { cambiarUbicacion } from '../services/movimientosService';
 import { obtenerRecursos } from '../services/recursosService';
 import { armarUbicacion } from '../utils/nuevoRecurso';
@@ -27,10 +26,9 @@ interface PropsFormularioCambioUbicacion {
 
 // Componente FormularioCambioUbicacion
 // Recibe: el recurso y la función para avisar que se guardó.
-// El usuario conectado (su nombre queda en el historial) lo lee con useUsuario().
+// El usuario que hizo el cambio no se envía: Django lo sabe por el token (EVA3).
 // Devuelve: el formulario "Cambiar ubicación".
 function FormularioCambioUbicacion(props: PropsFormularioCambioUbicacion) {
-  const usuario = useUsuario();
   const recurso = props.recurso;
 
   // Los campos parten con la ubicación actual, para cambiar solo lo que haga falta
@@ -56,7 +54,7 @@ function FormularioCambioUbicacion(props: PropsFormularioCambioUbicacion) {
 
   // guardarUbicacion
   // Recibe el evento del formulario. No devuelve nada.
-  // Es "async" porque el servicio guarda en Firestore y hay que esperarlo.
+  // Es "async" porque el servicio guarda en el back (Django) y hay que esperarlo.
   async function guardarUbicacion(evento: FormEvent) {
     evento.preventDefault();
     setMensajeExito('');
@@ -70,7 +68,7 @@ function FormularioCambioUbicacion(props: PropsFormularioCambioUbicacion) {
 
     setMensajeError('');
     setGuardando(true);
-    const seGuardo = await cambiarUbicacion(recurso.id, nuevaUbicacion, motivo, usuario.nombre);
+    const seGuardo = await cambiarUbicacion(recurso.id, nuevaUbicacion, motivo);
     setGuardando(false);
 
     if (seGuardo) {
