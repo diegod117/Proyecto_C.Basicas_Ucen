@@ -1,16 +1,13 @@
 // PasoGuardarCarga.tsx
 // Paso 2 de 2 de la carga: antes de guardar, dice cuántos recursos se van a
-// crear (y con qué ids); al apretar el botón los guarda en Firestore. El
-// botón se desactiva mientras guarda, para evitar el doble clic.
+// crear; al apretar el botón los guarda en el back (por tandas). El botón se
+// desactiva mientras guarda, para evitar el doble clic.
 // Usa los estilos de PaginaCargaExcel.css.
 // Cubre: HU-16, RF-15 (CA-16.3: solo se guardan las filas válidas;
 //        CA-16.4: los recursos quedan "disponibles")
 
 import { useState } from 'react';
-import type { Recurso } from '../types/Recurso';
 import type { FilaRevisada, ResultadoGuardado } from '../types/Importacion';
-import { useUsuario } from '../context/ContextoUsuario';
-import { obtenerSiguienteIdRecurso } from '../services/recursosService';
 import { guardarRecursosImportados } from '../services/importacionService';
 
 interface PropsPasoGuardarCarga {
@@ -26,8 +23,6 @@ interface PropsPasoGuardarCarga {
 // Recibe: las filas válidas, si falta crear algo y la función de término.
 // Devuelve: el recuadro del paso 2.
 function PasoGuardarCarga(props: PropsPasoGuardarCarga) {
-  // El nombre del usuario conectado queda en el historial de cada alta
-  const usuario = useUsuario();
   const [guardando, setGuardando] = useState(false);
 
   if (props.faltaCrear) {
@@ -48,19 +43,14 @@ function PasoGuardarCarga(props: PropsPasoGuardarCarga) {
   }
 
   const cantidad = props.validas.length;
-  const primerId = obtenerSiguienteIdRecurso();
 
   // guardar
   // No recibe nada. Guarda las filas válidas por tandas y avisa a la página.
+  // Se mandan las filas (y no solo los recursos) para que el back informe los
+  // errores con el número de fila del Excel.
   async function guardar() {
     setGuardando(true);
-    const recursos: Recurso[] = [];
-    for (const fila of props.validas) {
-      if (fila.recurso !== null) {
-        recursos.push(fila.recurso);
-      }
-    }
-    const resultado = await guardarRecursosImportados(recursos, usuario.nombre);
+    const resultado = await guardarRecursosImportados(props.validas);
     setGuardando(false);
     props.onTerminado(resultado);
   }
@@ -69,9 +59,8 @@ function PasoGuardarCarga(props: PropsPasoGuardarCarga) {
     <div className="carga-paso">
       <h3 className="carga-subtitulo">Paso 2 de 2: guardar los recursos</h3>
       <p>
-        Se guardarán <strong>{cantidad} recursos nuevos</strong> (ids del {primerId} al{' '}
-        {primerId + cantidad - 1}). Cada uno queda &quot;disponible&quot; y con su alta en el
-        historial. Esto no se puede deshacer desde la app.
+        Se guardarán <strong>{cantidad} recursos nuevos</strong>. Cada uno queda
+        &quot;disponible&quot;. Esto no se puede deshacer desde la app.
       </p>
       <button type="button" className="boton-principal" onClick={guardar} disabled={guardando}>
         {guardando && 'Guardando...'}

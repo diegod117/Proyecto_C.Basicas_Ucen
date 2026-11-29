@@ -13,6 +13,11 @@ import { crearClaveCategoria, claveCategoriaValida } from './configuracion';
 import { leerCantidad, partirDescripcion, normalizarNombreCategoria, textoCelda } from './valoresPlanilla';
 import { armarRecursoDeFila, mismoRecurso } from './recursoPlanilla';
 
+// Largo máximo del nombre de un recurso: el mismo que acepta el back
+// (Recurso.nombre en Django). Si se pasa, la fila se marca con error en la
+// vista previa en vez de hacer fallar la tanda completa al guardar.
+const LARGO_MAXIMO_NOMBRE = 400;
+
 // usaSeriePorUnidad
 // Recibe: una categoría que ya existe. Devuelve: true si cada unidad debe
 // tener su número de serie (equipos e instrumentos, HU-12). Es la misma
@@ -105,6 +110,9 @@ export function revisarFilas(
 
     if (nombre === '') {
       errores.push('Falta la descripción.');
+    }
+    if (nombre.length > LARGO_MAXIMO_NOMBRE) {
+      errores.push('La descripción es muy larga: tiene ' + nombre.length + ' caracteres (máximo ' + LARGO_MAXIMO_NOMBRE + ').');
     }
     const errorCategoria = revisarCategoria(nombreCategoria, claveCategoria, categorias, resultado.faltantes);
     if (errorCategoria !== '') {

@@ -68,12 +68,11 @@ export interface ResultadoRevision {
   faltantes: FaltantesCarga;
 }
 
-// Resultado de guardar los recursos por tandas
+// Resultado de guardar los recursos por tandas (POST /api/recursos/importar/)
 export interface ResultadoGuardado {
-  guardados: number; // recursos que quedaron en Firestore
+  guardados: number; // recursos que quedaron guardados en el back
   primerIdRecurso: number; // 0 si no se guardó ninguno
   ultimoIdRecurso: number;
-  primerIdHistorial: number;
-  ultimoIdHistorial: number;
   fallo: boolean; // true si una tanda no se pudo guardar y se detuvo
+  mensajeError: string; // por qué falló (con los errores por fila del back), '' si no falló
 }
