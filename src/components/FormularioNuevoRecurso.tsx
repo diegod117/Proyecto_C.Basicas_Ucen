@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { DatosNuevoRecurso, DatosUbicacion } from '../types/Recurso';
+import { useUsuario } from '../context/ContextoUsuario';
 import { obtenerCategorias } from '../services/configuracionService';
 import { datosVaciosNuevoRecurso, usaStockMinimo, validarNuevoRecurso } from '../utils/nuevoRecurso';
 import { agregarRecurso, obtenerRecursos } from '../services/recursosService';
@@ -32,15 +33,17 @@ interface PropsFormularioNuevoRecurso {
 
 // Componente FormularioNuevoRecurso
 // Recibe: la función que avisa que se guardó y la de cancelar.
-// El usuario que lo agrega no se envía: Django lo sabe por el token (EVA3).
+// El usuario conectado (su nombre queda en el "alta" del historial) lo lee con useUsuario().
 // Devuelve: el formulario completo.
 function FormularioNuevoRecurso(props: PropsFormularioNuevoRecurso) {
+  // El usuario conectado viene del contexto (ver context/ContextoUsuario.ts)
+  const usuario = useUsuario();
   // Todos los campos del formulario en un solo objeto (ver DatosNuevoRecurso).
   // Para cambiar un campo se usa { ...datos, campo: valor }: copia el objeto
   // completo y cambia solo ese campo. Así React detecta el cambio.
   const [datos, setDatos] = useState<DatosNuevoRecurso>(datosVaciosNuevoRecurso);
   const [mensajeError, setMensajeError] = useState('');
-  // true mientras se espera al back: desactiva el botón
+  // true mientras se espera a Firestore: desactiva el botón
   const [guardando, setGuardando] = useState(false);
 
   // cambiarDatos
@@ -63,7 +66,7 @@ function FormularioNuevoRecurso(props: PropsFormularioNuevoRecurso) {
 
   // guardar
   // Recibe el evento del formulario. No devuelve nada.
-  // Es "async" porque agregarRecurso guarda en el back (Django).
+  // Es "async" porque agregarRecurso guarda en Firestore.
   async function guardar(evento: FormEvent) {
     evento.preventDefault();
 
@@ -75,7 +78,7 @@ function FormularioNuevoRecurso(props: PropsFormularioNuevoRecurso) {
 
     setMensajeError('');
     setGuardando(true);
-    const recursoNuevo = await agregarRecurso(datos);
+    const recursoNuevo = await agregarRecurso(datos, usuario.nombre);
     setGuardando(false);
 
     if (recursoNuevo === null) {
@@ -115,7 +118,7 @@ function FormularioNuevoRecurso(props: PropsFormularioNuevoRecurso) {
               }
             >
               <option value="">Elige una categoría</option>
-              {/* Las categorías vienen del back: aparecen también las
+              {/* Las categorías vienen de Firestore: aparecen también las
                   que el encargado agregó en "Configuración" */}
               {obtenerCategorias().map((categoria) => (
                 <option key={categoria.clave} value={categoria.clave}>

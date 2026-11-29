@@ -1,198 +1,62 @@
 // historialService.ts
-// Servicio del historial de cada recurso: entrega los registros de cada
-// cambio de estado, entrada, salida, cambio de ubicación y alta.
-// Desde la EVA3 los registros los crea y los guarda Django (/api/movimientos/):
-// el front solo los LEE y, después de guardar un cambio, vuelve a pedirlos.
-// OJO: este archivo todavía importa firebase/firestore, solo por
-// agregarRegistroAlLote, que usa la carga desde Excel (importacionService)
-// hasta que J9 la pase al back.
-// Cubre: HU-06 (historial de movimientos, CA-06.1 y CA-06.3), RF-04, RF-13,
-//        RF-10 (cambio de ubicación), RNF-06, EVA3 J8 (conexión con el back)
+// Servicio del historial de estados: guarda y entrega los registros de
+// cada cambio de estado de los recursos.
+// También guarda las reposiciones de stock.
+// Los registros se guardan en la colección "historial" de Firestore.
+// Cubre: HU-06 (historial de movimientos), RF-04 (reposición), RF-13 (entradas y salidas),
+//        HU-16 (alta con motivo propio en la carga desde Excel),
+//        RF-10 (cambio de ubicación), RNF-06
 
 // RNF-06 pide que el historial "no se pierda ni se sobrescriba".
 // Por eso este servicio SOLO tiene funciones para AGREGAR y LEER registros.
-// No existe ninguna función para borrar ni para modificar un registro, y
-// el back responde 405 si alguien lo intenta (solo acepta GET y POST).
+// No existe ninguna función para borrar ni para modificar un registro:
+// si alguien se equivoca, se registra un cambio nuevo que lo corrija.
+// (J27 agrega reglas en Firestore para que el servidor tampoco lo permita.)
 
-import type { CambioEstado, TipoMovimiento, TipoEntrada, TipoSalida } from '../types/CambioEstado';
+import type { CambioEstado, TipoEntrada, TipoSalida } from '../types/CambioEstado';
 import type { EstadoRecurso } from '../types/Recurso';
-import { pedirTodasLasPaginas, ErrorApi } from './api';
+import { listaHistorialPrueba } from '../data/historialEstados';
 import { obtenerFechaActual } from '../utils/fechas';
 import { textoEstado } from '../utils/inventario';
-import { doc } from 'firebase/firestore';
+import { estadoNuevoDeSalida } from '../utils/historial';
+import { collection, getDocs, doc, writeBatch } from 'firebase/firestore';
 import type { WriteBatch } from 'firebase/firestore';
 import { baseDatos } from './firebase';
 
-// Forma de un movimiento en el JSON de Django (MovimientoSerializer).
-// Los campos vacíos llegan como '' (texto vacío) o null, no se omiten.
-interface MovimientoApi {
-  id: number;
-  tipo: TipoMovimiento;
-  subtipo: string; // '' si no es entrada ni salida
-  recurso: number; // id del recurso
-  unidad_numero: string; // n° de serie de la unidad, o ''
-  estado_anterior: string; // '' en una entrada o un cambio de ubicación
-  estado_nuevo: string;
-  cantidad: number;
-  motivo: string;
-  valor_anterior: string;
-  valor_nuevo: string;
-  fecha: string; // "2026-11-28T11:20:05.123456-03:00" (hora de Chile)
-  fecha_movimiento: string | null; // "2026-11-27", o null
-  usuario_nombre: string;
-}
-
-// COPIA EN MEMORIA del historial. Parte vacía y se llena con cargarHistorial()
-// al iniciar sesión. Va ordenada del registro más antiguo al más nuevo (por id).
+// COPIA EN MEMORIA de la colección "historial" (ver docs/plan-fase-3.md).
+// Parte vacía y se llena con cargarHistorial() al iniciar sesión.
+// Va ordenada del registro más antiguo al más nuevo.
 const listaHistorial: CambioEstado[] = [];
 
-// textoOVacio
-// Recibe: un texto del back. Devuelve: el texto, o undefined si venía vacío.
-// Así los campos opcionales quedan igual que antes (sin valor) y la tabla
-// del historial no muestra cosas vacías.
-function textoOVacio(texto: string): string | undefined {
-  if (texto === '') {
-    return undefined;
+// cargarHistorial
+// No recibe nada. Descarga el historial desde Firestore y llena la copia
+// en memoria. La llama cargarTodosLosDatos() (cargaDatos.ts) al iniciar sesión.
+// Funciona igual que cargarRecursos() en recursosService.ts.
+export async function cargarHistorial(): Promise<void> {
+  const resultado = await getDocs(collection(baseDatos, 'historial'));
+  listaHistorial.splice(0, listaHistorial.length);
+
+  if (resultado.empty) {
+    // Primera vez: subimos los registros de prueba de data/historialEstados.ts
+    const lote = writeBatch(baseDatos);
+    for (const registro of listaHistorialPrueba) {
+      lote.set(doc(baseDatos, 'historial', String(registro.id)), registro);
+      listaHistorial.push(registro);
+    }
+    await lote.commit();
+    return;
   }
-  return texto;
-}
 
-// estadoODisponible
-// Recibe: un estado del back. Devuelve: el mismo estado, o 'disponible' si
-// venía vacío. En el front el estado es obligatorio: las entradas y los
-// cambios de ubicación siempre se guardaron con 'disponible' (ver CambioEstado.ts).
-function estadoODisponible(estado: string): EstadoRecurso {
-  if (estado === '') {
-    return 'disponible';
+  for (const documento of resultado.docs) {
+    listaHistorial.push(documento.data() as CambioEstado);
   }
-  return estado as EstadoRecurso;
-}
 
-// convertirFecha
-// Recibe: la fecha ISO del back, ej: "2026-11-28T11:20:05.123456-03:00".
-// Devuelve: "2026-11-28 11:20", el formato que usa el front.
-// Django ya la entrega en hora de Chile (TIME_ZONE del back, por eso termina
-// en -03:00), así que basta con cortar el texto: los 10 primeros caracteres
-// son la fecha y del 11 al 16 la hora y los minutos.
-function convertirFecha(fechaIso: string): string {
-  return fechaIso.slice(0, 10) + ' ' + fechaIso.slice(11, 16);
-}
-
-// convertirMovimiento ("adaptador")
-// Recibe: un movimiento tal como lo manda el back.
-// Devuelve: el registro con la forma de CambioEstado (la que usa la ficha).
-function convertirMovimiento(datos: unknown): CambioEstado {
-  const movimientoApi = datos as MovimientoApi;
-
-  const registro: CambioEstado = {
-    id: movimientoApi.id,
-    tipo: movimientoApi.tipo,
-    recursoId: movimientoApi.recurso,
-    fecha: convertirFecha(movimientoApi.fecha),
-    estadoAnterior: estadoODisponible(movimientoApi.estado_anterior),
-    estadoNuevo: estadoODisponible(movimientoApi.estado_nuevo),
-    cantidad: movimientoApi.cantidad,
-    motivo: movimientoApi.motivo,
-    usuario: movimientoApi.usuario_nombre,
-    valorAnterior: textoOVacio(movimientoApi.valor_anterior),
-    valorNuevo: textoOVacio(movimientoApi.valor_nuevo),
-    unidad: textoOVacio(movimientoApi.unidad_numero),
-  };
-
-  if (movimientoApi.subtipo !== '') {
-    registro.subtipo = movimientoApi.subtipo as TipoEntrada | TipoSalida;
-  }
-  if (movimientoApi.fecha_movimiento !== null) {
-    registro.fechaMovimiento = movimientoApi.fecha_movimiento;
-  }
-  return registro;
-}
-
-// ordenarPorId
-// Ordena la memoria del más antiguo al más nuevo (los ids del back van en
-// aumento). Es importante: obtenerHistorialDeRecurso() cuenta con que los
-// últimos de la lista sean los más nuevos. El back los manda al revés.
-function ordenarPorId(): void {
+  // Ordenamos por id (del más antiguo al más nuevo). Es importante:
+  // obtenerHistorialDeRecurso() cuenta con que los últimos sean los más nuevos.
   listaHistorial.sort(function (a, b) {
     return a.id - b.id;
   });
 }
-
-// cargarHistorial
-// No recibe nada. Pide TODOS los movimientos al back y llena la memoria.
-// La llama cargarTodosLosDatos() (cargaDatos.ts) al iniciar sesión.
-// El back no deja que el docente lea el historial (responde 403): en ese
-// caso la lista queda vacía y la ficha muestra que no hay cambios, sin error.
-export async function cargarHistorial(): Promise<void> {
-  listaHistorial.splice(0, listaHistorial.length);
-
-  let movimientos: unknown[] = [];
-  try {
-    movimientos = await pedirTodasLasPaginas('/movimientos/');
-  } catch (error) {
-    if (error instanceof ErrorApi && error.estado === 403) {
-      return; // docente: no tiene permiso, se queda sin historial
-    }
-    throw error; // cualquier otro error sí lo muestra cargaDatos.ts
-  }
-
-  for (const movimiento of movimientos) {
-    listaHistorial.push(convertirMovimiento(movimiento));
-  }
-  ordenarPorId();
-}
-
-// recargarHistorialDeRecurso
-// Recibe: el id de un recurso al que se le acaba de guardar un cambio.
-// Devuelve: una promesa sin valor. Vuelve a pedir al back SOLO el historial
-// de ese recurso (/movimientos/?recurso=id): saca de la memoria los registros
-// viejos de ese recurso, agrega los que llegaron y reordena toda la lista.
-// Si falla, solo avisa en la consola: el cambio ya quedó guardado en el back.
-export async function recargarHistorialDeRecurso(recursoId: number): Promise<void> {
-  let movimientos: unknown[] = [];
-  try {
-    movimientos = await pedirTodasLasPaginas('/movimientos/?recurso=' + recursoId);
-  } catch (error) {
-    console.error('No se pudo volver a pedir el historial del recurso:', error);
-    return;
-  }
-
-  // Recorremos de atrás hacia adelante para poder borrar con splice sin
-  // saltarnos elementos (al borrar uno, los de más adelante se corren).
-  for (let i = listaHistorial.length - 1; i >= 0; i--) {
-    if (listaHistorial[i].recursoId === recursoId) {
-      listaHistorial.splice(i, 1);
-    }
-  }
-  for (const movimiento of movimientos) {
-    listaHistorial.push(convertirMovimiento(movimiento));
-  }
-  ordenarPorId();
-}
-
-// obtenerHistorialDeRecurso
-// Recibe: el id de un recurso.
-// Devuelve: los cambios de ESE recurso, del más reciente al más antiguo.
-export function obtenerHistorialDeRecurso(recursoId: number): CambioEstado[] {
-  const historialDelRecurso: CambioEstado[] = [];
-
-  // Recorremos la lista DE ATRÁS HACIA ADELANTE: como los registros se
-  // agregan al final, los últimos son los más recientes. Así el resultado
-  // queda ordenado del más nuevo al más viejo, sin tener que ordenarlo.
-  for (let i = listaHistorial.length - 1; i >= 0; i--) {
-    const registro = listaHistorial[i];
-    if (registro.recursoId === recursoId) {
-      historialDelRecurso.push(registro);
-    }
-  }
-
-  return historialDelRecurso;
-}
-
-// ----------------------------------------------------------------------
-// Funciones que todavía usa la carga desde Excel (importacionService).
-// Se quitan en J9, cuando la importación use /api/recursos/importar/.
-// ----------------------------------------------------------------------
 
 // obtenerSiguienteId
 // No recibe nada. Devuelve el id para un registro nuevo: el mayor que
@@ -207,6 +71,38 @@ function obtenerSiguienteId(): number {
     }
   }
   return mayorId + 1;
+}
+
+// crearRegistroCambioEstado
+// Recibe: el id del recurso, los dos estados, la cantidad, el motivo y el
+//         nombre del usuario conectado que hizo el cambio. Opcionalmente, el
+//         número de serie de la unidad afectada (HU-12).
+// Devuelve: el registro listo para guardar (con id, fecha y usuario).
+// OJO: solo lo CREA, no lo guarda. Lo guarda recursosService junto con el
+// cambio del recurso (ver agregarRegistroAlLote), para que se guarden juntos.
+export function crearRegistroCambioEstado(
+  recursoId: number,
+  estadoAnterior: EstadoRecurso,
+  estadoNuevo: EstadoRecurso,
+  cantidad: number,
+  motivo: string,
+  nombreUsuario: string,
+  unidad?: string,
+): CambioEstado {
+  return {
+    id: obtenerSiguienteId(),
+    tipo: 'cambio_estado',
+    recursoId: recursoId,
+    fecha: obtenerFechaActual(),
+    estadoAnterior: estadoAnterior,
+    estadoNuevo: estadoNuevo,
+    cantidad: cantidad,
+    motivo: motivo.trim(), // trim() quita espacios sobrantes al inicio y al final
+    usuario: nombreUsuario,
+    valorAnterior: textoEstado(estadoAnterior),
+    valorNuevo: textoEstado(estadoNuevo),
+    unidad: unidad,
+  };
 }
 
 // crearRegistroAlta
@@ -233,6 +129,102 @@ export function crearRegistroAlta(
     motivo: motivo,
     usuario: nombreUsuario,
     valorNuevo: textoEstado('disponible'),
+  };
+}
+
+// crearRegistroEntrada
+// Recibe: el id del recurso, el tipo de entrada (adquisición, préstamo o
+//         reposición), cuántas unidades llegan, el motivo, el usuario, la
+//         fecha en que ocurrió y, si tiene número de serie, el de la unidad.
+// Devuelve: el registro listo para guardar, con tipo 'entrada' (HU-14).
+// Los registros antiguos de reposición siguen existiendo como 'reposicion'
+// porque el historial no se puede modificar.
+export function crearRegistroEntrada(
+  recursoId: number,
+  subtipo: TipoEntrada,
+  cantidad: number,
+  motivo: string,
+  nombreUsuario: string,
+  fechaMovimiento: string,
+  unidad?: string,
+): CambioEstado {
+  return {
+    id: obtenerSiguienteId(),
+    tipo: 'entrada',
+    recursoId: recursoId,
+    fecha: obtenerFechaActual(),
+    // Las unidades que entran no vienen de ningún estado: quedan "disponible"
+    estadoAnterior: 'disponible',
+    estadoNuevo: 'disponible',
+    cantidad: cantidad,
+    motivo: motivo.trim(),
+    usuario: nombreUsuario,
+    valorNuevo: textoEstado('disponible'),
+    unidad: unidad,
+    subtipo: subtipo,
+    fechaMovimiento: fechaMovimiento,
+  };
+}
+
+// crearRegistroSalida
+// Recibe: el id del recurso, el tipo de salida (daño reparable o
+//         irreparable), el estado desde el que salen las unidades, cuántas,
+//         el motivo, el usuario y, si se indicó, el número de serie.
+// Devuelve: el registro listo para guardar, con tipo 'salida'. El daño
+// reparable deja la unidad "en mantención" y el irreparable "dado de baja".
+// La usa registrarSalida (movimientosService, HU-14).
+export function crearRegistroSalida(
+  recursoId: number,
+  subtipo: TipoSalida,
+  estadoOrigen: EstadoRecurso,
+  cantidad: number,
+  motivo: string,
+  nombreUsuario: string,
+  unidad?: string,
+): CambioEstado {
+  const estadoNuevo = estadoNuevoDeSalida(subtipo);
+  return {
+    id: obtenerSiguienteId(),
+    tipo: 'salida',
+    recursoId: recursoId,
+    fecha: obtenerFechaActual(),
+    estadoAnterior: estadoOrigen,
+    estadoNuevo: estadoNuevo,
+    cantidad: cantidad,
+    motivo: motivo.trim(),
+    usuario: nombreUsuario,
+    valorAnterior: textoEstado(estadoOrigen),
+    valorNuevo: textoEstado(estadoNuevo),
+    unidad: unidad,
+    subtipo: subtipo,
+  };
+}
+
+// crearRegistroCambioUbicacion
+// Recibe: el id del recurso, el código de la ubicación anterior, el de la
+//         nueva, el motivo y el usuario.
+// Devuelve: el registro listo para guardar, con tipo 'cambio_ubicacion'.
+// Guarda la ubicación anterior y la nueva (CA-11.3). Lo usará HU-11.
+export function crearRegistroCambioUbicacion(
+  recursoId: number,
+  codigoAnterior: string,
+  codigoNuevo: string,
+  motivo: string,
+  nombreUsuario: string,
+): CambioEstado {
+  return {
+    id: obtenerSiguienteId(),
+    tipo: 'cambio_ubicacion',
+    recursoId: recursoId,
+    fecha: obtenerFechaActual(),
+    // Cambiar de lugar no cambia el estado de las unidades
+    estadoAnterior: 'disponible',
+    estadoNuevo: 'disponible',
+    cantidad: 0,
+    motivo: motivo.trim(),
+    usuario: nombreUsuario,
+    valorAnterior: codigoAnterior,
+    valorNuevo: codigoNuevo,
   };
 }
 
@@ -264,4 +256,23 @@ export function agregarRegistroAlLote(lote: WriteBatch, registro: CambioEstado):
 export function agregarRegistroEnMemoria(registro: CambioEstado): void {
   // push() agrega el registro AL FINAL de la lista (no reemplaza nada)
   listaHistorial.push(registro);
+}
+
+// obtenerHistorialDeRecurso
+// Recibe: el id de un recurso.
+// Devuelve: los cambios de ESE recurso, del más reciente al más antiguo.
+export function obtenerHistorialDeRecurso(recursoId: number): CambioEstado[] {
+  const historialDelRecurso: CambioEstado[] = [];
+
+  // Recorremos la lista DE ATRÁS HACIA ADELANTE: como los registros se
+  // agregan al final, los últimos son los más recientes. Así el resultado
+  // queda ordenado del más nuevo al más viejo, sin tener que ordenarlo.
+  for (let i = listaHistorial.length - 1; i >= 0; i--) {
+    const registro = listaHistorial[i];
+    if (registro.recursoId === recursoId) {
+      historialDelRecurso.push(registro);
+    }
+  }
+
+  return historialDelRecurso;
 }
