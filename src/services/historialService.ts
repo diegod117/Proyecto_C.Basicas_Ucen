@@ -19,7 +19,6 @@ import type { EstadoRecurso } from '../types/Recurso';
 import { pedirTodasLasPaginas, ErrorApi } from './api';
 import { obtenerFechaActual } from '../utils/fechas';
 import { textoEstado } from '../utils/inventario';
-import { estadoNuevoDeSalida } from '../utils/historial';
 import { doc } from 'firebase/firestore';
 import type { WriteBatch } from 'firebase/firestore';
 import { baseDatos } from './firebase';
@@ -171,6 +170,25 @@ export async function recargarHistorialDeRecurso(recursoId: number): Promise<voi
   ordenarPorId();
 }
 
+// obtenerHistorialDeRecurso
+// Recibe: el id de un recurso.
+// Devuelve: los cambios de ESE recurso, del más reciente al más antiguo.
+export function obtenerHistorialDeRecurso(recursoId: number): CambioEstado[] {
+  const historialDelRecurso: CambioEstado[] = [];
+
+  // Recorremos la lista DE ATRÁS HACIA ADELANTE: como los registros se
+  // agregan al final, los últimos son los más recientes. Así el resultado
+  // queda ordenado del más nuevo al más viejo, sin tener que ordenarlo.
+  for (let i = listaHistorial.length - 1; i >= 0; i--) {
+    const registro = listaHistorial[i];
+    if (registro.recursoId === recursoId) {
+      historialDelRecurso.push(registro);
+    }
+  }
+
+  return historialDelRecurso;
+}
+
 // ----------------------------------------------------------------------
 // Funciones que todavía usa la carga desde Excel (importacionService).
 // Se quitan en J9, cuando la importación use /api/recursos/importar/.
@@ -189,38 +207,6 @@ function obtenerSiguienteId(): number {
     }
   }
   return mayorId + 1;
-}
-
-// crearRegistroCambioEstado
-// Recibe: el id del recurso, los dos estados, la cantidad, el motivo y el
-//         nombre del usuario conectado que hizo el cambio. Opcionalmente, el
-//         número de serie de la unidad afectada (HU-12).
-// Devuelve: el registro listo para guardar (con id, fecha y usuario).
-// OJO: solo lo CREA, no lo guarda. Lo guarda recursosService junto con el
-// cambio del recurso (ver agregarRegistroAlLote), para que se guarden juntos.
-export function crearRegistroCambioEstado(
-  recursoId: number,
-  estadoAnterior: EstadoRecurso,
-  estadoNuevo: EstadoRecurso,
-  cantidad: number,
-  motivo: string,
-  nombreUsuario: string,
-  unidad?: string,
-): CambioEstado {
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'cambio_estado',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    estadoAnterior: estadoAnterior,
-    estadoNuevo: estadoNuevo,
-    cantidad: cantidad,
-    motivo: motivo.trim(), // trim() quita espacios sobrantes al inicio y al final
-    usuario: nombreUsuario,
-    valorAnterior: textoEstado(estadoAnterior),
-    valorNuevo: textoEstado(estadoNuevo),
-    unidad: unidad,
-  };
 }
 
 // crearRegistroAlta
@@ -247,102 +233,6 @@ export function crearRegistroAlta(
     motivo: motivo,
     usuario: nombreUsuario,
     valorNuevo: textoEstado('disponible'),
-  };
-}
-
-// crearRegistroEntrada
-// Recibe: el id del recurso, el tipo de entrada (adquisición, préstamo o
-//         reposición), cuántas unidades llegan, el motivo, el usuario, la
-//         fecha en que ocurrió y, si tiene número de serie, el de la unidad.
-// Devuelve: el registro listo para guardar, con tipo 'entrada' (HU-14).
-// Los registros antiguos de reposición siguen existiendo como 'reposicion'
-// porque el historial no se puede modificar.
-export function crearRegistroEntrada(
-  recursoId: number,
-  subtipo: TipoEntrada,
-  cantidad: number,
-  motivo: string,
-  nombreUsuario: string,
-  fechaMovimiento: string,
-  unidad?: string,
-): CambioEstado {
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'entrada',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    // Las unidades que entran no vienen de ningún estado: quedan "disponible"
-    estadoAnterior: 'disponible',
-    estadoNuevo: 'disponible',
-    cantidad: cantidad,
-    motivo: motivo.trim(),
-    usuario: nombreUsuario,
-    valorNuevo: textoEstado('disponible'),
-    unidad: unidad,
-    subtipo: subtipo,
-    fechaMovimiento: fechaMovimiento,
-  };
-}
-
-// crearRegistroSalida
-// Recibe: el id del recurso, el tipo de salida (daño reparable o
-//         irreparable), el estado desde el que salen las unidades, cuántas,
-//         el motivo, el usuario y, si se indicó, el número de serie.
-// Devuelve: el registro listo para guardar, con tipo 'salida'. El daño
-// reparable deja la unidad "en mantención" y el irreparable "dado de baja".
-// La usa registrarSalida (movimientosService, HU-14).
-export function crearRegistroSalida(
-  recursoId: number,
-  subtipo: TipoSalida,
-  estadoOrigen: EstadoRecurso,
-  cantidad: number,
-  motivo: string,
-  nombreUsuario: string,
-  unidad?: string,
-): CambioEstado {
-  const estadoNuevo = estadoNuevoDeSalida(subtipo);
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'salida',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    estadoAnterior: estadoOrigen,
-    estadoNuevo: estadoNuevo,
-    cantidad: cantidad,
-    motivo: motivo.trim(),
-    usuario: nombreUsuario,
-    valorAnterior: textoEstado(estadoOrigen),
-    valorNuevo: textoEstado(estadoNuevo),
-    unidad: unidad,
-    subtipo: subtipo,
-  };
-}
-
-// crearRegistroCambioUbicacion
-// Recibe: el id del recurso, el código de la ubicación anterior, el de la
-//         nueva, el motivo y el usuario.
-// Devuelve: el registro listo para guardar, con tipo 'cambio_ubicacion'.
-// Guarda la ubicación anterior y la nueva (CA-11.3). Lo usará HU-11.
-export function crearRegistroCambioUbicacion(
-  recursoId: number,
-  codigoAnterior: string,
-  codigoNuevo: string,
-  motivo: string,
-  nombreUsuario: string,
-): CambioEstado {
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'cambio_ubicacion',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    // Cambiar de lugar no cambia el estado de las unidades
-    estadoAnterior: 'disponible',
-    estadoNuevo: 'disponible',
-    cantidad: 0,
-    motivo: motivo.trim(),
-    usuario: nombreUsuario,
-    valorAnterior: codigoAnterior,
-    valorNuevo: codigoNuevo,
   };
 }
 
@@ -374,23 +264,4 @@ export function agregarRegistroAlLote(lote: WriteBatch, registro: CambioEstado):
 export function agregarRegistroEnMemoria(registro: CambioEstado): void {
   // push() agrega el registro AL FINAL de la lista (no reemplaza nada)
   listaHistorial.push(registro);
-}
-
-// obtenerHistorialDeRecurso
-// Recibe: el id de un recurso.
-// Devuelve: los cambios de ESE recurso, del más reciente al más antiguo.
-export function obtenerHistorialDeRecurso(recursoId: number): CambioEstado[] {
-  const historialDelRecurso: CambioEstado[] = [];
-
-  // Recorremos la lista DE ATRÁS HACIA ADELANTE: como los registros se
-  // agregan al final, los últimos son los más recientes. Así el resultado
-  // queda ordenado del más nuevo al más viejo, sin tener que ordenarlo.
-  for (let i = listaHistorial.length - 1; i >= 0; i--) {
-    const registro = listaHistorial[i];
-    if (registro.recursoId === recursoId) {
-      historialDelRecurso.push(registro);
-    }
-  }
-
-  return historialDelRecurso;
 }
