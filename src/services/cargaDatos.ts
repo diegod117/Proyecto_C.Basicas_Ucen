@@ -1,9 +1,10 @@
 // cargaDatos.ts
-// Descarga TODOS los datos desde Firestore al iniciar sesión.
+// Descarga TODOS los datos al iniciar sesión. Desde la EVA3 vienen de la API
+// de Django; solo las reservas siguen en Firestore hasta que se conecten (M3).
 // Cada servicio tiene su propia función para cargar (cargarRecursos,
 // cargarHistorial...). Este archivo solo las llama una tras otra, así
 // App.tsx no tiene que conocer cada servicio por separado.
-// Cubre: RNF-06 (los datos se guardan en Firestore y no se pierden)
+// Cubre: RNF-06 (los datos se guardan en el back y no se pierden), EVA3 (J8)
 //
 // Cuando se agregue la carga de otro servicio (historial, incidencias,
 // reservas), se suma aquí con un "await" más. Avisar al grupo antes.
@@ -17,9 +18,7 @@ import { cargarConfiguracion } from './configuracionService';
 // La carga que está en curso, o null si no hay ninguna.
 // En modo desarrollo (npm run dev), React ejecuta los useEffect DOS veces
 // seguidas para ayudar a encontrar errores. Sin esto, la carga correría dos
-// veces al mismo tiempo: si las colecciones están vacías, las dos intentarían
-// subir los datos de prueba y Firestore rechazaría la segunda (sería
-// "modificar" documentos que no se pueden modificar).
+// veces al mismo tiempo y le pediría todo dos veces al back.
 let cargaEnCurso: Promise<string> | null = null;
 
 // cargarTodosLosDatos
@@ -47,12 +46,21 @@ async function cargarUnaVez(): Promise<string> {
     await cargarRecursos();
     await cargarHistorial();
     await cargarIncidencias();
-    await cargarReservas();
   } catch (error) {
     // console.error muestra el error técnico en la consola del navegador
     // (F12), para poder revisarlo. Al usuario le mostramos un mensaje simple.
-    console.error('Error al cargar los datos desde Firestore:', error);
+    console.error('Error al cargar los datos desde el back:', error);
     return 'No se pudieron cargar los datos del inventario. Revisa tu conexión a internet.';
+  }
+
+  // TEMPORAL (EVA3): las reservas todavía se leen de Firestore, y desde J7 ya
+  // no hay sesión de Firebase, así que esa lectura puede fallar. Para que el
+  // resto de la app funcione, ese error solo se avisa en la consola.
+  // Se quita cuando reservasService use la API (M3).
+  try {
+    await cargarReservas();
+  } catch (error) {
+    console.error('No se pudieron cargar las reservas (todavía usan Firestore):', error);
   }
   return '';
 }

@@ -3,80 +3,80 @@
 // obtienen los recursos del inventario.
 // Cubre: HU-01, RF-02 (consultar el inventario), HU-02, RF-01 (cambiar estados),
 //        HU-06 (cada cambio de estado queda en el historial),
-//        RNF-06 (los recursos se cargan desde Firestore),
+//        RNF-06 (desde la EVA3 los recursos se leen y se guardan en la API de Django, J8),
 //        agregar recursos nuevos desde la página de inventario,
 //        HU-02 / RF-01 (cambiar el estado de unidades específicas),
 //        HU-16 (ids y memoria para la carga desde Excel)
 
 // ¿Para qué sirve un "servicio"?
 // Las páginas no deberían saber DE DÓNDE vienen los datos.
-// Los datos vienen de Firestore (la colección "recursos"), pero las páginas
+// Los datos vienen de la API de Django (/api/recursos/), pero las páginas
 // no lo saben: siguen pidiéndolos con obtenerRecursos(), igual que antes.
+// El JSON del back se pasa al tipo Recurso con adaptadorInventario.ts.
 // Además, como todas las páginas leen de aquí, todas ven los mismos datos:
 // si alguien cambia el estado de un recurso, todos ven el cambio.
 
 import type { Recurso, EstadoRecurso, CantidadesPorEstado, DatosNuevoRecurso, Unidad } from '../types/Recurso';
 import type { CambioEstado } from '../types/CambioEstado';
-import { listaRecursosPrueba } from '../data/recursos';
+import type { RecursoApi } from '../types/InventarioApi';
 import { armarRecurso } from '../utils/nuevoRecurso';
 import { contarUnidadesPorEstado } from '../utils/unidades';
 import {
-  crearRegistroAlta,
   crearRegistroCambioEstado,
   agregarRegistroAlLote,
   agregarRegistroEnMemoria,
 } from './historialService';
-import { collection, getDocs, doc, writeBatch } from 'firebase/firestore';
+import { doc, writeBatch } from 'firebase/firestore';
 import { baseDatos } from './firebase';
+import { pedirApi, pedirTodasLasPaginas } from './api';
+import { convertirRecurso, armarRecursoParaApi } from './adaptadorInventario';
+import { obtenerCategorias, obtenerCategoriaPorClave, buscarIdSala } from './configuracionService';
 
 // La lista de recursos que usa toda la aplicación: es una COPIA EN MEMORIA
-// de la colección "recursos" de Firestore (ver docs/plan-fase-3.md).
-// Parte vacía y se llena con cargarRecursos() al iniciar sesión.
-// Las páginas leen esta copia, así no tienen que esperar a internet.
+// de lo que hay en el back. Parte vacía y se llena con cargarRecursos() al
+// iniciar sesión. Las páginas leen esta copia, así no esperan a internet cada vez.
 const listaRecursos: Recurso[] = [];
 
-// cargarRecursos
-// No recibe nada. Descarga los recursos desde Firestore y llena la copia
-// en memoria. La llama cargarTodosLosDatos() (cargaDatos.ts) al iniciar sesión.
-// Devuelve una Promise<void>: "una promesa de que va a terminar", sin valor.
-// Si Firestore falla (ej: sin internet), lanza un error que atrapa cargaDatos.ts.
-export async function cargarRecursos(): Promise<void> {
-  // getDocs pide TODOS los documentos de la colección "recursos".
-  // "await" espera la respuesta de internet antes de seguir.
-  const resultado = await getDocs(collection(baseDatos, 'recursos'));
-
-  // Vaciamos la copia antes de llenarla. splice(0, largo) borra todos los
-  // elementos sin crear una lista nueva, así todos siguen usando la misma.
-  listaRecursos.splice(0, listaRecursos.length);
-
-  if (resultado.empty) {
-    // Primera vez: la colección está vacía, así que subimos los datos de
-    // prueba de src/data/recursos.ts. writeBatch ("lote") junta todas las
-    // escrituras y las envía de una sola vez: se guardan todas o ninguna.
-    const lote = writeBatch(baseDatos);
-    for (const recurso of listaRecursosPrueba) {
-      // El nombre del documento es el id como texto: el recurso 7 queda en "recursos/7"
-      lote.set(doc(baseDatos, 'recursos', String(recurso.id)), recurso);
-      listaRecursos.push(recurso);
-    }
-    await lote.commit();
-    return;
-  }
-
-  // Ya había datos: los copiamos a la memoria.
-  // documento.data() devuelve un objeto sin tipo; con "as Recurso" le
-  // decimos a TypeScript que tiene la forma de un Recurso (así lo guardamos).
-  for (const documento of resultado.docs) {
-    listaRecursos.push(documento.data() as Recurso);
-  }
-
-  // Firestore ordena los documentos por su nombre COMO TEXTO ("1", "10", "2"...).
-  // Los ordenamos por id como número para que el listado salga igual que antes.
-  // sort recibe una función que compara dos recursos: si el resultado es
-  // negativo, "a" va primero; si es positivo, "b" va primero.
+// ordenarPorId
+// Ordena la lista por id, como siempre se mostró el listado.
+// sort recibe una función que compara dos recursos: si da negativo, "a" va primero.
+function ordenarPorId(): void {
   listaRecursos.sort(function (a, b) {
     return a.id - b.id;
   });
+}
+
+// cargarRecursos
+// No recibe nada. Pide TODAS las páginas de /api/recursos/ y llena la copia
+// en memoria. La llama cargarTodosLosDatos() (cargaDatos.ts) al iniciar sesión,
+// DESPUÉS de cargarConfiguracion (el adaptador necesita las categorías).
+// Si el back falla, lanza el error para que cargaDatos muestre "Reintentar".
+export async function cargarRecursos(): Promise<void> {
+  const lista = await pedirTodasLasPaginas('/recursos/');
+  // splice(0, largo) vacía la lista sin crear otra, así todos siguen usando la misma
+  listaRecursos.splice(0, listaRecursos.length);
+  for (const elemento of lista) {
+    listaRecursos.push(convertirRecurso(elemento as RecursoApi, obtenerCategorias()));
+  }
+  ordenarPorId();
+}
+
+// recargarRecurso
+// Recibe: el id de un recurso. Vuelve a pedirlo al back (GET /api/recursos/{id}/)
+// y lo reemplaza en la memoria (o lo agrega, si es nuevo).
+// Se usa después de guardar algo: las cantidades y las unidades las calcula
+// Django, así que el front no las calcula, las vuelve a pedir (plan-eva3).
+export async function recargarRecurso(id: number): Promise<void> {
+  const respuesta = await pedirApi('/recursos/' + id + '/');
+  const recurso = convertirRecurso(respuesta as RecursoApi, obtenerCategorias());
+  for (let i = 0; i < listaRecursos.length; i++) {
+    if (listaRecursos[i].id === id) {
+      listaRecursos[i] = recurso;
+      return;
+    }
+  }
+  listaRecursos.push(recurso);
+  ordenarPorId();
 }
 
 // obtenerRecursos
@@ -284,46 +284,38 @@ export function agregarRecursoEnMemoria(recurso: Recurso): void {
 }
 
 // agregarRecurso
-// Recibe: los datos del formulario "Agregar recurso" (ya validados con
-//         validarNuevoRecurso) y el nombre del usuario conectado.
-// Devuelve: una Promise con el recurso creado, o null si Firestore falló.
-// Guarda en un solo lote el recurso nuevo y su registro de "alta" en el
-// historial: se guardan los dos o ninguno (igual que guardarCambioConHistorial).
-export async function agregarRecurso(
-  datos: DatosNuevoRecurso,
-  nombreUsuario: string,
-): Promise<Recurso | null> {
-  // El id nuevo es el mayor que exista + 1. Si dos personas agregan al mismo
-  // tiempo con el mismo id, las reglas de Firestore rechazan al segundo
-  // (sería modificar un recurso existente, y eso no está permitido).
-  let mayorId = 0;
-  for (const recurso of listaRecursos) {
-    if (recurso.id > mayorId) {
-      mayorId = recurso.id;
-    }
+// Recibe: los datos del formulario "Agregar recurso" (ya validados con validarNuevoRecurso).
+// Devuelve: una Promise con el recurso creado, o null si el back no lo guardó.
+// Se manda como una tanda de 1 a POST /api/recursos/importar/: así el recurso y
+// sus unidades (n° de serie) se guardan JUNTOS en el back, o no se guarda nada.
+// Quién lo agregó no se envía: Django lo sabe por el token.
+export async function agregarRecurso(datos: DatosNuevoRecurso): Promise<Recurso | null> {
+  // armarRecurso (utils/nuevoRecurso.ts) arma el recurso como siempre; el id
+  // lo pone Django, por eso aquí va un 0 que no se usa.
+  const recursoArmado = armarRecurso(datos, 0);
+
+  // El back pide ids: los buscamos con la clave de la categoría y el código de la sala
+  const categoria = obtenerCategoriaPorClave(recursoArmado.categoria);
+  const idSala = buscarIdSala(recursoArmado.ubicacion.torre + recursoArmado.ubicacion.sala);
+  if (categoria === undefined || categoria.id === undefined || idSala === undefined) {
+    console.error('No se encontró la categoría o la sala del recurso nuevo.');
+    return null;
   }
-
-  const recursoNuevo = armarRecurso(datos, mayorId + 1);
-  const registro = crearRegistroAlta(
-    recursoNuevo.id,
-    recursoNuevo.cantidades.disponible,
-    nombreUsuario,
-  );
-
-  const lote = writeBatch(baseDatos);
-  lote.set(doc(baseDatos, 'recursos', String(recursoNuevo.id)), recursoNuevo);
-  agregarRegistroAlLote(lote, registro);
 
   try {
-    await lote.commit();
+    const respuesta = await pedirApi('/recursos/importar/', 'POST', {
+      recursos: [armarRecursoParaApi(recursoArmado, categoria.id, idSala)],
+    });
+    // "ids" trae el id que Django le dio al recurso nuevo
+    const idNuevo = (respuesta as { ids: number[] }).ids[0];
+    await recargarRecurso(idNuevo);
+    const recursoNuevo = obtenerRecursoPorId(idNuevo);
+    if (recursoNuevo === undefined) {
+      return null;
+    }
+    return recursoNuevo;
   } catch (error) {
-    console.error('Error al agregar el recurso en Firestore:', error);
-    return null; // no se guardó nada
+    console.error('Error al agregar el recurso:', error);
+    return null;
   }
-
-  // Firestore aceptó: recién ahora lo agregamos a la copia en memoria.
-  // Como los ids van en aumento, queda al final y la lista sigue ordenada.
-  listaRecursos.push(recursoNuevo);
-  agregarRegistroEnMemoria(registro);
-  return recursoNuevo;
 }
