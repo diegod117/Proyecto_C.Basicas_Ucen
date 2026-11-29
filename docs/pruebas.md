@@ -8,6 +8,18 @@ Tabla de todos los tests del front (EVA3, tarea D6 de `docs/plan-eva3.md`): arch
 - Pruebas en el navegador (front): [`docs/pruebas-navegador.md`](pruebas-navegador.md)
 - Pruebas de carga con Locust (back): `inventarioBackend/docs/pruebas-carga.md` (pendiente, M6)
 
+## Tests para la demo
+
+Tres tests rápidos y fáciles de explicar. Se corren desde la carpeta del front, sin el back encendido.
+Por ahora solo existen los tests de J10; esta lista se actualiza cuando entren D4 y D5.
+
+1. **Componente (React Testing Library):** al hacer clic en "Limpiar filtros", el componente llama a la función que le pasó la página (se revisa con `jest.fn()`, HU-01).
+   `npx jest MensajeSinResultados -t "llama a onLimpiarFiltros"`
+2. **pedirApi, token:** arma la URL con `VITE_API_URL` (simulada) y manda `Authorization: Token ...`, sin llamar al servidor de verdad (`fetch` simulado).
+   `npx jest api.test -t "arma la URL"`
+3. **pedirApi, errores:** si Django responde 403, `pedirApi` lanza un `ErrorApi` con el mensaje del back, para mostrarlo en pantalla (RNF-03).
+   `npx jest api.test -t "lanza ErrorApi"`
+
 ---
 
 ## 1. Antes de correr los tests
