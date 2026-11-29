@@ -4,14 +4,14 @@
 // Valida que los campos obligatorios estén llenos antes de guardar.
 // RNF-02: el registro se completa en 5 pasos como máximo.
 // Cubre: HU-04 (formulario de incidencia), RF-05 (registro de incidencia),
-// HU-10 (la incidencia guarda quién la registró),
-// HU-12 (se puede indicar la unidad afectada)
+// HU-10 (quién la registró lo guarda Django), HU-12 (unidad afectada)
+// EVA3 (D3): se guarda en /api/incidencias/ y el docente se elige de una lista.
 
 import { useState } from 'react';
 import { obtenerRecursos, obtenerRecursoPorId } from '../services/recursosService';
 import { agregarIncidencia } from '../services/incidenciasService';
-import { useUsuario } from '../context/ContextoUsuario';
 import CampoUnidadIncidencia from './CampoUnidadIncidencia';
+import CampoDocentePresente from './CampoDocentePresente';
 import './FormularioIncidencia.css';
 
 // Props que recibe el formulario desde la página.
@@ -23,11 +23,8 @@ interface PropsFormularioIncidencia {
 
 // Componente FormularioIncidencia
 // Recibe: onIncidenciaRegistrada (función que avisa a la página que se registró)
-// El usuario conectado (queda como "registrada por", HU-10) lo lee con useUsuario().
 // Devuelve: el formulario con los campos de la incidencia.
 function FormularioIncidencia(props: PropsFormularioIncidencia) {
-  // El usuario conectado viene del contexto (ver context/ContextoUsuario.ts)
-  const usuario = useUsuario();
   // Obtenemos la lista de recursos para llenar el <select>.
   // Viene del servicio de Johann (recursosService).
   const recursos = obtenerRecursos();
@@ -38,7 +35,8 @@ function FormularioIncidencia(props: PropsFormularioIncidencia) {
   const [recursoId, setRecursoId] = useState<string>('');
   // Número de serie de la unidad afectada ('' = sin indicar). Es opcional (HU-12).
   const [unidad, setUnidad] = useState('');
-  const [docentePresente, setDocentePresente] = useState('');
+  // id del docente elegido en la lista ('' = todavía no se elige)
+  const [docentePresenteId, setDocentePresenteId] = useState('');
   const [descripcion, setDescripcion] = useState('');
 
   // Estado del checkbox: ¿hubo personas afectadas? (true o false)
@@ -53,7 +51,7 @@ function FormularioIncidencia(props: PropsFormularioIncidencia) {
   // Si es un texto vacío, no se muestra nada.
   const [mensajeError, setMensajeError] = useState('');
 
-  // Estado para saber si estamos esperando a que Firestore guarde.
+  // Estado para saber si estamos esperando a que Django guarde.
   const [guardando, setGuardando] = useState(false);
 
   // manejarEnvio
@@ -70,8 +68,8 @@ function FormularioIncidencia(props: PropsFormularioIncidencia) {
       setMensajeError('Debe seleccionar un recurso afectado.');
       return;
     }
-    if (docentePresente.trim() === '') {
-      setMensajeError('Debe indicar el docente presente.');
+    if (docentePresenteId === '') {
+      setMensajeError('Debe seleccionar el docente presente.');
       return;
     }
     if (descripcion.trim() === '') {
@@ -90,25 +88,22 @@ function FormularioIncidencia(props: PropsFormularioIncidencia) {
     setGuardando(true);
 
     try {
-      // Guardamos la incidencia usando el servicio (D1).
-      // El servicio se encarga de asignar la fecha automática y el estado
-      // "pendiente" (D5), así que solo enviamos los datos del formulario.
+      // Guardamos la incidencia usando el servicio. La fecha, el estado
+      // "pendiente" y quién la registra los pone Django (HU-10).
       await agregarIncidencia({
         recursoId: Number(recursoId),
         unidad: unidad === '' ? undefined : unidad,
-        docentePresente: docentePresente.trim(),
+        docentePresenteId: Number(docentePresenteId),
         descripcion: descripcion.trim(),
         hayPersonasAfectadas,
         detalleAfectacion: hayPersonasAfectadas ? detalleAfectacion.trim() : undefined,
-        // Antes era un texto fijo; ahora es el nombre de quien inició sesión
-        registradaPor: usuario.nombre,
       });
 
       // Limpiamos todos los campos para que el formulario quede listo
       // para registrar otra incidencia.
       setRecursoId('');
       setUnidad('');
-      setDocentePresente('');
+      setDocentePresenteId('');
       setDescripcion('');
       setHayPersonasAfectadas(false);
       setDetalleAfectacion('');
@@ -116,8 +111,14 @@ function FormularioIncidencia(props: PropsFormularioIncidencia) {
       // Avisamos a la página que se registró una incidencia.
       props.onIncidenciaRegistrada();
     } catch (error) {
+      // Si Django rechazó los datos, su mensaje viene en error.message
+      // (ErrorApi es un Error). Así se ve qué campo falta o está mal (CA-04.4).
       console.error('Error al guardar incidencia:', error);
-      setMensajeError('Error al guardar la incidencia. Revise su conexión.');
+      if (error instanceof Error) {
+        setMensajeError(error.message);
+      } else {
+        setMensajeError('Error al guardar la incidencia. Revise su conexión.');
+      }
     } finally {
       // Ya terminamos de intentar guardar (haya funcionado o no)
       setGuardando(false);
@@ -159,17 +160,8 @@ function FormularioIncidencia(props: PropsFormularioIncidencia) {
         onCambiar={setUnidad}
       />
 
-      {/* Campo 2: Docente presente en el momento de la incidencia */}
-      <div className="campo-formulario">
-        <label htmlFor="campo-docente">Docente presente</label>
-        <input
-          id="campo-docente"
-          type="text"
-          placeholder="Nombre del docente que estaba en la clase"
-          value={docentePresente}
-          onChange={(evento) => setDocentePresente(evento.target.value)}
-        />
-      </div>
+      {/* Campo 2: Docente presente, elegido de la lista de docentes del back */}
+      <CampoDocentePresente valor={docentePresenteId} onCambiar={setDocentePresenteId} />
 
       {/* Campo 3: Descripción de lo que ocurrió (textarea) */}
       <div className="campo-formulario">

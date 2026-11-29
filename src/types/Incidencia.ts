@@ -20,8 +20,10 @@ export type EstadoIncidencia = 'pendiente' | 'en_revision' | 'resuelta';
 export interface Incidencia {
   id: number;
 
-  // El ítem afectado. Igual que en Reserva, guardamos solo el id del recurso.
+  // El ítem afectado: su id en Django y su nombre. El nombre lo manda el back
+  // (recurso_nombre), así la tabla no tiene que buscar el recurso (EVA3, D3).
   recursoId: number;
+  recursoNombre: string;
 
   // Número de serie o de inventario de la unidad afectada, si el recurso tiene
   // unidades y el encargado la indicó (HU-12, CA-12.4). Es opcional ("?").
@@ -84,4 +86,13 @@ export interface IncidenciaApi {
   estado: EstadoIncidencia;
   fecha: string; // ej: "2026-10-01T11:25:00-03:00"
   registrada_por_nombre: string;
+}
+
+// ------------------------------------------------------------------
+// UnidadesDeRecursoApi (EVA3, D3)
+// ------------------------------------------------------------------
+// Lo único que el servicio usa de GET /api/recursos/{id}/: sus unidades con
+// su id de Django. Sirve para mandar el id de la unidad al registrar.
+export interface UnidadesDeRecursoApi {
+  unidades: { id: number; numero: string }[];
 }
