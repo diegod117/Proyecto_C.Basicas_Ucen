@@ -1,7 +1,7 @@
 // FormularioNuevoUsuario.tsx
 // Formulario "Agregar usuario" de la sección Usuarios de Configuración: nombre,
-// correo y rol. Al guardar se crea el usuario en el back con una contraseña
-// generada al azar, que la sección muestra una sola vez al encargado.
+// correo y rol. Al guardar se crea la cuenta de acceso, se registra al usuario
+// y se le envía el enlace para crear su contraseña.
 // Usa los estilos de PaginaConfiguracion.css y SeccionUsuarios.css.
 // Cubre: HU-15, RF-14 (CA-15.2: nombre, correo y rol; no se repiten correos)
 
@@ -9,12 +9,11 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { RolUsuario } from '../types/Usuario';
 import { agregarUsuario } from '../services/usuariosService';
-import { listaRoles, normalizarCorreo, textoRol } from '../utils/usuarios';
+import { listaRoles, textoRol } from '../utils/usuarios';
 
 interface PropsFormularioNuevoUsuario {
-  // Función de la sección para avisar que se agregó: el mensaje a mostrar, el
-  // correo del usuario nuevo y la contraseña generada (para mostrarla una vez)
-  onAgregado: (mensaje: string, correo: string, contrasena: string) => void;
+  // Función de la sección para avisar que se agregó (con el mensaje a mostrar)
+  onAgregado: (mensaje: string) => void;
 }
 
 // Componente FormularioNuevoUsuario
@@ -25,12 +24,12 @@ function FormularioNuevoUsuario(props: PropsFormularioNuevoUsuario) {
   const [correo, setCorreo] = useState('');
   const [rol, setRol] = useState<RolUsuario>('docente');
   const [mensajeError, setMensajeError] = useState('');
-  // true mientras se guarda: desactiva el botón (evita el doble clic)
+  // true mientras se crea la cuenta y se guarda: desactiva el botón (evita el doble clic)
   const [guardando, setGuardando] = useState(false);
 
   // guardar
   // Recibe el evento del formulario. No devuelve nada. Es "async" porque
-  // guardar el usuario va por internet (POST /api/usuarios/).
+  // crear la cuenta y guardar el usuario van por internet.
   async function guardar(evento: FormEvent) {
     evento.preventDefault();
     setMensajeError('');
@@ -42,7 +41,7 @@ function FormularioNuevoUsuario(props: PropsFormularioNuevoUsuario) {
       setNombre('');
       setCorreo('');
       setRol('docente');
-      props.onAgregado(resultado.mensaje, normalizarCorreo(correo), resultado.contrasena);
+      props.onAgregado(resultado.mensaje);
     } else {
       setMensajeError(resultado.mensaje);
     }

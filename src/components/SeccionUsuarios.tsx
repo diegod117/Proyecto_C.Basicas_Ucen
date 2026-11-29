@@ -1,12 +1,11 @@
 // SeccionUsuarios.tsx
 // Sección "Usuarios" de la página Configuración (solo el encargado, CA-15.1):
 // lista los usuarios con su rol y estado, permite cambiar el rol, desactivar o
-// activar, generar una contraseña nueva y agregar usuarios nuevos. La
-// contraseña generada al azar se muestra UNA vez (Django no envía correos).
+// activar, reenviar el acceso y agregar usuarios nuevos.
 // Los usuarios se descargan aquí (y no al iniciar sesión) porque solo el
-// encargado puede leer la lista completa (/api/usuarios/).
+// encargado puede leer la lista completa.
 // Usa los estilos de PaginaConfiguracion.css y SeccionUsuarios.css.
-// Cubre: HU-15, RF-14 (CA-15.1 a CA-15.3), RNF-03, EVA3 J9
+// Cubre: HU-15, RF-14 (CA-15.1 a CA-15.3), RNF-03
 
 import { useState, useEffect } from 'react';
 import type { RolUsuario } from '../types/Usuario';
@@ -15,13 +14,10 @@ import {
   cargarUsuarios,
   obtenerUsuarios,
   modificarUsuario,
-  generarContrasenaNueva,
+  reenviarAcceso,
 } from '../services/usuariosService';
-import { armarPreguntaContrasenaNueva } from '../utils/contrasenas';
 import FormularioNuevoUsuario from './FormularioNuevoUsuario';
 import TablaUsuarios from './TablaUsuarios';
-import AvisoContrasenaGenerada from './AvisoContrasenaGenerada';
-import type { DatosContrasenaGenerada } from './AvisoContrasenaGenerada';
 import './SeccionUsuarios.css';
 
 // Componente SeccionUsuarios
@@ -34,9 +30,6 @@ function SeccionUsuarios() {
   const [mensaje, setMensaje] = useState('');
   const [esError, setEsError] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  // Contraseña recién generada (null = no hay aviso). Solo vive en este
-  // estado: al cerrar el aviso o salir de la página se pierde.
-  const [aviso, setAviso] = useState<DatosContrasenaGenerada | null>(null);
   // El valor no se usa: solo sirve para que React vuelva a dibujar la tabla
   // después de agregar o modificar un usuario (la lista vive en el servicio)
   const [, setCambios] = useState(0);
@@ -62,20 +55,14 @@ function SeccionUsuarios() {
     setCambios((anterior) => anterior + 1);
   }
 
-  // agregado: el formulario avisa que creó un usuario; se muestra su contraseña
-  function agregado(texto: string, correo: string, contrasena: string) {
-    setAviso({ correo: correo, contrasena: contrasena });
-    mostrar(texto, false);
-  }
-
-  // cambiarRol / cambiarActivo
-  // Reciben el correo del usuario y el valor nuevo. Llaman al servicio y
+  // cambiarRol / cambiarActivo / reenviar
+  // Reciben el correo del usuario (y el valor nuevo). Llaman al servicio y
   // muestran el resultado. El servicio revisa que quede un encargado activo.
   async function cambiarRol(correo: string, rol: RolUsuario) {
     setOcupado(true);
     const error = await modificarUsuario(correo, { rol: rol });
     setOcupado(false);
-    mostrar(error === '' ? 'Rol cambiado. La persona lo verá al recargar la página.' : error, error !== '');
+    mostrar(error === '' ? 'Rol cambiado. Se aplica en su próximo ingreso.' : error, error !== '');
   }
 
   async function cambiarActivo(correo: string, activo: boolean) {
@@ -86,21 +73,11 @@ function SeccionUsuarios() {
     mostrar(error === '' ? exito : error, error !== '');
   }
 
-  // generarContrasena
-  // Recibe el correo del usuario. Primero pide confirmar (window.confirm muestra
-  // una ventana con Aceptar y Cancelar) y después genera y muestra la contraseña.
-  async function generarContrasena(correo: string) {
-    if (!window.confirm(armarPreguntaContrasenaNueva(correo, correo === usuarioActual.correo))) {
-      return;
-    }
-    setAviso(null);
+  async function reenviar(correo: string) {
     setOcupado(true);
-    const resultado = await generarContrasenaNueva(correo);
+    const error = await reenviarAcceso(correo);
     setOcupado(false);
-    if (resultado.ok) {
-      setAviso({ correo: correo, contrasena: resultado.contrasena });
-    }
-    mostrar(resultado.mensaje, !resultado.ok);
+    mostrar(error === '' ? 'Se envió el enlace para crear la contraseña a ' + correo + '.' : error, error !== '');
   }
 
   return (
@@ -118,7 +95,7 @@ function SeccionUsuarios() {
           ocupado={ocupado}
           onCambiarRol={cambiarRol}
           onCambiarActivo={cambiarActivo}
-          onGenerarContrasena={generarContrasena}
+          onReenviar={reenviar}
         />
       )}
 
@@ -128,21 +105,14 @@ function SeccionUsuarios() {
         <>
           <h4 className="usuarios-subtitulo">Agregar usuario</h4>
           <p className="texto-secundario usuarios-ayuda">
-            Se genera una contraseña al azar que se muestra una sola vez: anótala y entrégasela.
+            Se crea su cuenta y se le envía un correo con el enlace para crear su contraseña.
           </p>
-          <FormularioNuevoUsuario onAgregado={agregado} />
+          <FormularioNuevoUsuario onAgregado={(texto) => mostrar(texto, false)} />
         </>
       )}
 
       {mensaje !== '' && esError && <p className="configuracion-error">{mensaje}</p>}
       {mensaje !== '' && !esError && <p className="configuracion-exito">{mensaje}</p>}
-      {aviso !== null && (
-        <AvisoContrasenaGenerada
-          datos={aviso}
-          esPropia={aviso.correo === usuarioActual.correo}
-          onCerrar={() => setAviso(null)}
-        />
-      )}
     </article>
   );
 }
