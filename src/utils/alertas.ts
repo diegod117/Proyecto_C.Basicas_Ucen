@@ -56,6 +56,8 @@ export function generarAlertas(recursos: Recurso[] = obtenerRecursos()): Alerta[
         tipo: 'reparacion',
         mensaje: recurso.nombre + ': ' + unidadesTexto + ' reparación.',
         fecha: fechaHoy,
+        codigoUbicacion: recurso.ubicacion.codigo,
+        salaCodigo: recurso.ubicacion.torre + recurso.ubicacion.sala,
       });
     }
 
@@ -72,6 +74,8 @@ export function generarAlertas(recursos: Recurso[] = obtenerRecursos()): Alerta[
         tipo: 'mantencion',
         mensaje: recurso.nombre + ': ' + unidadesTexto + '.',
         fecha: fechaHoy,
+        codigoUbicacion: recurso.ubicacion.codigo,
+        salaCodigo: recurso.ubicacion.torre + recurso.ubicacion.sala,
       });
     }
 
@@ -102,6 +106,8 @@ export function generarAlertas(recursos: Recurso[] = obtenerRecursos()): Alerta[
           recurso.stockMinimo +
           ').',
         fecha: fechaHoy,
+        codigoUbicacion: recurso.ubicacion.codigo,
+        salaCodigo: recurso.ubicacion.torre + recurso.ubicacion.sala,
       });
     }
   }
