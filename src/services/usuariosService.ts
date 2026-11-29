@@ -1,34 +1,48 @@
 // usuariosService.ts
-// Servicio de los usuarios: guarda y lee la colección "usuarios" de Firestore.
-// Cada documento se llama igual que el correo (en minúsculas) y tiene: correo,
-// nombre, rol, activo (true o false) y fechaAlta. El login (authService) usa
-// leerUsuarioPorCorreo; la sección "Usuarios" de Configuración, las demás.
-// No se borra a nadie: se DESACTIVA. El nombre no se modifica (une al docente
-// con sus reservas).
+// Servicio de los usuarios de la sección "Usuarios" de Configuración. Desde la
+// EVA3 (J9) los lee y los guarda en la API de Django (/api/usuarios/), que
+// solo el encargado puede usar (el back responde 403 a los demás roles).
+// No se borra a nadie: se DESACTIVA (Django ya no lo deja iniciar sesión).
+// El nombre no se modifica (une al docente con sus reservas).
+// Antes Firebase mandaba un correo para crear la contraseña; el back no manda
+// correos, así que se genera una contraseña inicial y el encargado la ve UNA vez.
 // Cubre: HU-15, RF-14 (CA-15.2 a CA-15.4), RNF-03
 
-import { collection, getDocs, getDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
-import { baseDatos } from './firebase';
-import { crearCuentaDeAcceso, enviarEnlaceDeAcceso } from './cuentasService';
+import { pedirApi, pedirTodasLasPaginas } from './api';
 import type {
   CambioUsuario,
   DatosNuevoUsuario,
   ResultadoAltaUsuario,
-  ResultadoLecturaUsuario,
+  RolUsuario,
   Usuario,
 } from '../types/Usuario';
-import { obtenerFechaActual } from '../utils/fechas';
-import {
-  documentoAUsuario,
-  normalizarCorreo,
-  validarCambioUsuario,
-  validarNuevoUsuario,
-} from '../utils/usuarios';
+import { normalizarCorreo, validarCambioUsuario, validarNuevoUsuario } from '../utils/usuarios';
+import { crearContrasenaTemporal } from '../utils/contrasenas';
 
-// Copia en memoria de la colección. La llena cargarUsuarios(), que llama la
-// sección "Usuarios" (solo la puede leer el encargado, por eso no se carga
-// junto con los otros datos).
+// Lo que manda Django por cada usuario (el serializer ya usa nombres en español)
+interface UsuarioApi {
+  id: number;
+  nombre: string;
+  correo: string;
+  rol: RolUsuario;
+  activo: boolean;
+}
+
+// Copia en memoria. La llena cargarUsuarios(), que llama la sección "Usuarios"
+// (solo el encargado puede leer la lista, por eso no se carga con los otros datos).
 const listaUsuarios: Usuario[] = [];
+
+// convertirUsuario (adaptador)
+// Recibe: un usuario como lo manda Django. Devuelve: el Usuario del front.
+function convertirUsuario(usuarioApi: UsuarioApi): Usuario {
+  return {
+    id: usuarioApi.id,
+    correo: usuarioApi.correo.toLowerCase(),
+    nombre: usuarioApi.nombre,
+    rol: usuarioApi.rol,
+    activo: usuarioApi.activo,
+  };
+}
 
 // ordenarLista: deja la lista ordenada por nombre
 function ordenarLista(): void {
@@ -37,16 +51,23 @@ function ordenarLista(): void {
   });
 }
 
-// cargarUsuarios: descarga todos los usuarios (solo si quien pide es encargado)
-// y llena la copia en memoria. Si falla, lanza un error.
-export async function cargarUsuarios(): Promise<void> {
-  const resultado = await getDocs(collection(baseDatos, 'usuarios'));
-  listaUsuarios.splice(0, listaUsuarios.length);
-  for (const documento of resultado.docs) {
-    const usuario = documentoAUsuario(documento.data());
-    if (usuario !== null) {
-      listaUsuarios.push(usuario);
+// buscarUsuario: devuelve el usuario con ese correo, o undefined
+function buscarUsuario(correo: string): Usuario | undefined {
+  for (const usuario of listaUsuarios) {
+    if (usuario.correo === correo) {
+      return usuario;
     }
+  }
+  return undefined;
+}
+
+// cargarUsuarios: pide todas las páginas de /api/usuarios/ y llena la copia
+// en memoria. Si falla, lanza el error (la sección muestra "No se pudieron cargar").
+export async function cargarUsuarios(): Promise<void> {
+  const lista = await pedirTodasLasPaginas('/usuarios/');
+  listaUsuarios.splice(0, listaUsuarios.length);
+  for (const elemento of lista) {
+    listaUsuarios.push(convertirUsuario(elemento as UsuarioApi));
   }
   ordenarLista();
 }
@@ -56,120 +77,95 @@ export function obtenerUsuarios(): Usuario[] {
   return listaUsuarios;
 }
 
-// leerUsuarioPorCorreo
-// Recibe: el correo con el que se inició sesión. Devuelve: una Promise con el
-// usuario registrado (ver ResultadoLecturaUsuario). Cada persona puede leer su
-// propio documento, esté activa o no. La usa el login (authService).
-export async function leerUsuarioPorCorreo(correo: string): Promise<ResultadoLecturaUsuario> {
-  try {
-    const documento = await getDoc(doc(baseDatos, 'usuarios', normalizarCorreo(correo)));
-    if (!documento.exists()) {
-      return { usuario: null, error: '' };
-    }
-    const usuario = documentoAUsuario(documento.data());
-    if (usuario === null) {
-      return { usuario: null, error: '' };
-    }
-    return { usuario: usuario, error: '' };
-  } catch (error) {
-    console.error('Error al leer el usuario en Firestore:', error);
-    return { usuario: null, error: 'No se pudo verificar tu cuenta. Revisa tu conexión.' };
-  }
-}
-
 // agregarUsuario
-// Recibe: lo que escribió el encargado (nombre, correo y rol). Devuelve: una
-// Promise con { ok, mensaje }. Pasos: validar, crear la cuenta de acceso,
-// guardar el documento y enviar el enlace para crear la contraseña. Si la
-// cuenta queda creada pero el documento no se guarda, esa persona NO puede
-// entrar (sin documento no hay acceso) y volver a agregarla funciona, porque
-// "la cuenta ya existía" no es un error.
+// Recibe: lo que escribió el encargado (nombre, correo y rol).
+// Devuelve: una Promise con { ok, mensaje }. Si se guardó, el mensaje trae la
+// contraseña inicial para que el encargado se la entregue (no se vuelve a mostrar).
+// Django revisa otra vez que el correo no se repita (CA-15.2).
 export async function agregarUsuario(datos: DatosNuevoUsuario): Promise<ResultadoAltaUsuario> {
   const error = validarNuevoUsuario(datos, listaUsuarios);
   if (error !== '') {
     return { ok: false, mensaje: error };
   }
 
-  const correo = normalizarCorreo(datos.correo);
-  const resultadoCuenta = await crearCuentaDeAcceso(correo);
-  if (resultadoCuenta !== 'creada' && resultadoCuenta !== 'existia') {
-    return { ok: false, mensaje: resultadoCuenta };
-  }
-
-  const usuarioNuevo: Usuario = {
-    correo: correo,
-    nombre: datos.nombre.trim(),
-    rol: datos.rol,
-    activo: true,
-  };
+  const contrasena = crearContrasenaTemporal();
+  let respuesta: unknown;
   try {
-    await setDoc(doc(baseDatos, 'usuarios', correo), {
-      correo: usuarioNuevo.correo,
-      nombre: usuarioNuevo.nombre,
-      rol: usuarioNuevo.rol,
-      activo: true,
-      fechaAlta: obtenerFechaActual(),
+    respuesta = await pedirApi('/usuarios/', 'POST', {
+      nombre: datos.nombre.trim(),
+      correo: normalizarCorreo(datos.correo),
+      rol: datos.rol,
+      contrasena: contrasena,
     });
   } catch (errorGuardado) {
-    console.error('Error al guardar el usuario en Firestore:', errorGuardado);
-    return {
-      ok: false,
-      mensaje: 'La cuenta de acceso quedó creada pero no se pudo registrar al usuario. Vuelve a intentarlo.',
-    };
+    console.error('Error al agregar el usuario:', errorGuardado);
+    return { ok: false, mensaje: (errorGuardado as Error).message };
   }
+
+  const usuarioNuevo = convertirUsuario(respuesta as UsuarioApi);
   listaUsuarios.push(usuarioNuevo);
   ordenarLista();
-
-  const errorCorreo = await enviarEnlaceDeAcceso(correo);
-  let mensaje = 'Usuario ' + usuarioNuevo.nombre + ' agregado.';
-  if (resultadoCuenta === 'existia') {
-    mensaje = mensaje + ' Ese correo ya tenía una cuenta de acceso, se conserva.';
-  }
-  if (errorCorreo === '') {
-    mensaje = mensaje + ' Se envió el enlace para crear la contraseña.';
-  } else {
-    mensaje = mensaje + ' No se pudo enviar el correo: usa "Reenviar acceso".';
-  }
-  return { ok: true, mensaje: mensaje };
+  return {
+    ok: true,
+    mensaje: 'Usuario ' + usuarioNuevo.nombre + ' agregado. Su contraseña inicial es: ' + contrasena +
+      ' (entrégasela; no se volverá a mostrar).',
+  };
 }
 
 // modificarUsuario
 // Recibe: el correo del usuario y el campo que cambia (su rol, o si queda activo).
 // Devuelve: una Promise con '' si se guardó, o el mensaje de error.
 // Antes de guardar revisa que siga habiendo un encargado activo
-// (validarCambioUsuario). Primero Firestore y, si lo aceptó, la copia en memoria.
+// (validarCambioUsuario); Django lo vuelve a revisar.
 export async function modificarUsuario(correo: string, cambio: CambioUsuario): Promise<string> {
-  const usuario = listaUsuarios.find((u) => u.correo === correo);
-  if (usuario === undefined) {
+  const usuario = buscarUsuario(correo);
+  if (usuario === undefined || usuario.id === undefined) {
     return 'No se encontró al usuario.';
   }
-  const rolNuevo = cambio.rol === undefined ? usuario.rol : cambio.rol;
-  const activoNuevo = cambio.activo === undefined ? usuario.activo : cambio.activo;
+  let rolNuevo = usuario.rol;
+  if (cambio.rol !== undefined) {
+    rolNuevo = cambio.rol;
+  }
+  let activoNuevo = usuario.activo;
+  if (cambio.activo !== undefined) {
+    activoNuevo = cambio.activo;
+  }
   const error = validarCambioUsuario(listaUsuarios, correo, rolNuevo, activoNuevo);
   if (error !== '') {
     return error;
   }
-  // Solo se envía a Firestore el campo que cambió
-  const campos: Record<string, string | boolean> = {};
-  if (cambio.rol !== undefined) {
-    campos.rol = cambio.rol;
-  }
-  if (cambio.activo !== undefined) {
-    campos.activo = cambio.activo;
-  }
+
+  // PATCH manda solo los campos que cambian
   try {
-    await updateDoc(doc(baseDatos, 'usuarios', correo), campos);
+    await pedirApi('/usuarios/' + usuario.id + '/', 'PATCH', { rol: rolNuevo, activo: activoNuevo });
   } catch (errorGuardado) {
-    console.error('Error al modificar el usuario en Firestore:', errorGuardado);
-    return 'No se pudo guardar el cambio. Revisa tu conexión.';
+    console.error('Error al modificar el usuario:', errorGuardado);
+    return (errorGuardado as Error).message;
   }
   usuario.rol = rolNuevo;
   usuario.activo = activoNuevo;
   return '';
 }
 
-// reenviarAcceso
-// Recibe: el correo del usuario. Devuelve '' si se envió el correo, o el error.
-export async function reenviarAcceso(correo: string): Promise<string> {
-  return enviarEnlaceDeAcceso(correo);
+// generarContrasenaNueva
+// Recibe: el correo del usuario. Devuelve: { ok, mensaje }; si se guardó, el
+// mensaje trae la contraseña nueva. Reemplaza al "Reenviar acceso" de Firebase:
+// sirve cuando alguien olvidó su contraseña o no alcanzó a anotar la inicial.
+export async function generarContrasenaNueva(correo: string): Promise<ResultadoAltaUsuario> {
+  const usuario = buscarUsuario(correo);
+  if (usuario === undefined || usuario.id === undefined) {
+    return { ok: false, mensaje: 'No se encontró al usuario.' };
+  }
+  const contrasena = crearContrasenaTemporal();
+  try {
+    await pedirApi('/usuarios/' + usuario.id + '/', 'PATCH', { contrasena: contrasena });
+  } catch (errorGuardado) {
+    console.error('Error al cambiar la contraseña:', errorGuardado);
+    return { ok: false, mensaje: (errorGuardado as Error).message };
+  }
+  return {
+    ok: true,
+    mensaje: 'Nueva contraseña de ' + usuario.nombre + ': ' + contrasena +
+      ' (entrégasela; no se volverá a mostrar).',
+  };
 }
