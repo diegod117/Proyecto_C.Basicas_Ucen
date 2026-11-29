@@ -47,3 +47,13 @@ export function obtenerFechaHoy(): string {
   // caracteres son justo la fecha. slice(0, 10) corta el texto ahí.
   return obtenerFechaActual().slice(0, 10);
 }
+
+// formatearFechaApi
+// Recibe: una fecha como la manda Django, ej: "2026-10-01T11:25:00.123456-03:00".
+// Devuelve: el mismo formato del resto de la app, "AAAA-MM-DD HH:MM" ("2026-10-01 11:25").
+// Django ya la manda con la hora de Chile (TIME_ZONE en settings.py), así que
+// basta con cambiar la "T" por un espacio y cortar los primeros 16 caracteres.
+// Cubre: HU-10 (fecha de la incidencia), EVA3 (D3)
+export function formatearFechaApi(fechaApi: string): string {
+  return fechaApi.replace('T', ' ').slice(0, 16);
+}

@@ -42,3 +42,46 @@ export interface Incidencia {
   registradaPor: string; // nombre del encargado que la registró (HU-10)
   estado: EstadoIncidencia; // usa el tipo de arriba
 }
+
+// ------------------------------------------------------------------
+// DatosNuevaIncidencia (EVA3, D3)
+// ------------------------------------------------------------------
+// Lo que el formulario le entrega al servicio para registrar una incidencia.
+// No lleva id, fecha, estado ni quién la registra: esos los pone Django.
+export interface DatosNuevaIncidencia {
+  recursoId: number;
+  unidad?: string; // número de serie de la unidad, si se indicó (HU-12)
+  docentePresenteId: number; // id del usuario docente en Django
+  descripcion: string;
+  hayPersonasAfectadas: boolean;
+  detalleAfectacion?: string;
+}
+
+// ------------------------------------------------------------------
+// OpcionDocente (EVA3, D3)
+// ------------------------------------------------------------------
+// Un docente de la lista "Docente presente" del formulario.
+export interface OpcionDocente {
+  id: number;
+  nombre: string;
+}
+
+// ------------------------------------------------------------------
+// IncidenciaApi (EVA3, D3)
+// ------------------------------------------------------------------
+// Así llega una incidencia desde GET/POST/PATCH /api/incidencias/.
+// Los nombres van en snake_case porque así los escribe Django; el
+// servicio la convierte al tipo Incidencia de arriba.
+export interface IncidenciaApi {
+  id: number;
+  recurso: number;
+  recurso_nombre: string;
+  unidad_numero: string; // '' si no se indicó unidad
+  descripcion: string;
+  docente_presente_nombre: string | null; // null si no se indicó docente
+  hay_afectados: boolean;
+  detalle_afectados: string;
+  estado: EstadoIncidencia;
+  fecha: string; // ej: "2026-10-01T11:25:00-03:00"
+  registrada_por_nombre: string;
+}
