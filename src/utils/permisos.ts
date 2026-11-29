@@ -174,3 +174,16 @@ export function puedeGestionarIncidencias(rol: RolUsuario): boolean {
     return false;
   }
 }
+
+// puedeVerHistorial
+// Recibe: el rol del usuario.
+// Devuelve: true si puede ver el historial de movimientos de un recurso (HU-06).
+// El docente no lo ve (RNF-08: el docente solo ve sus propias reservas e
+// historial); el back tampoco se lo entrega (/api/movimientos/ responde 403).
+export function puedeVerHistorial(rol: RolUsuario): boolean {
+  if (rol === 'encargado' || rol === 'departamento') {
+    return true;
+  } else {
+    return false;
+  }
+}
