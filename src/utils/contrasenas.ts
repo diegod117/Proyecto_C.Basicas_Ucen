@@ -42,3 +42,16 @@ export function crearContrasenaAlAzar(): string {
   contrasena = contrasena + NUMEROS[azar[CARACTERES_AL_AZAR + 1] % NUMEROS.length];
   return contrasena;
 }
+
+// armarPreguntaContrasenaNueva
+// Recibe: el correo del usuario y si es el mismo encargado conectado.
+// Devuelve: el texto que se muestra en window.confirm antes de generar otra
+// contraseña. La anterior deja de servir para INICIAR sesión, pero quien ya
+// tenía la sesión abierta sigue conectado (el token del back no cambia).
+export function armarPreguntaContrasenaNueva(correo: string, esPropia: boolean): string {
+  let pregunta = '¿Generar una contraseña nueva para ' + correo + '? La actual deja de funcionar para iniciar sesión.';
+  if (esPropia) {
+    pregunta = pregunta + ' Es TU contraseña: anótala antes de cerrar el aviso.';
+  }
+  return pregunta;
+}

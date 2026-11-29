@@ -1,8 +1,8 @@
 // SeccionUsuarios.tsx
 // Sección "Usuarios" de la página Configuración (solo el encargado, CA-15.1):
 // lista los usuarios con su rol y estado, permite cambiar el rol, desactivar o
-// activar y agregar usuarios nuevos. Al agregar, muestra UNA vez la contraseña
-// generada al azar (Django no envía correos).
+// activar, generar una contraseña nueva y agregar usuarios nuevos. La
+// contraseña generada al azar se muestra UNA vez (Django no envía correos).
 // Los usuarios se descargan aquí (y no al iniciar sesión) porque solo el
 // encargado puede leer la lista completa (/api/usuarios/).
 // Usa los estilos de PaginaConfiguracion.css y SeccionUsuarios.css.
@@ -11,7 +11,13 @@
 import { useState, useEffect } from 'react';
 import type { RolUsuario } from '../types/Usuario';
 import { useUsuario } from '../context/ContextoUsuario';
-import { cargarUsuarios, obtenerUsuarios, modificarUsuario } from '../services/usuariosService';
+import {
+  cargarUsuarios,
+  obtenerUsuarios,
+  modificarUsuario,
+  generarContrasenaNueva,
+} from '../services/usuariosService';
+import { armarPreguntaContrasenaNueva } from '../utils/contrasenas';
 import FormularioNuevoUsuario from './FormularioNuevoUsuario';
 import TablaUsuarios from './TablaUsuarios';
 import AvisoContrasenaGenerada from './AvisoContrasenaGenerada';
@@ -80,6 +86,23 @@ function SeccionUsuarios() {
     mostrar(error === '' ? exito : error, error !== '');
   }
 
+  // generarContrasena
+  // Recibe el correo del usuario. Primero pide confirmar (window.confirm muestra
+  // una ventana con Aceptar y Cancelar) y después genera y muestra la contraseña.
+  async function generarContrasena(correo: string) {
+    if (!window.confirm(armarPreguntaContrasenaNueva(correo, correo === usuarioActual.correo))) {
+      return;
+    }
+    setAviso(null);
+    setOcupado(true);
+    const resultado = await generarContrasenaNueva(correo);
+    setOcupado(false);
+    if (resultado.ok) {
+      setAviso({ correo: correo, contrasena: resultado.contrasena });
+    }
+    mostrar(resultado.mensaje, !resultado.ok);
+  }
+
   return (
     <article className="configuracion-tarjeta">
       <h3 className="configuracion-titulo">Usuarios ({obtenerUsuarios().length})</h3>
@@ -95,6 +118,7 @@ function SeccionUsuarios() {
           ocupado={ocupado}
           onCambiarRol={cambiarRol}
           onCambiarActivo={cambiarActivo}
+          onGenerarContrasena={generarContrasena}
         />
       )}
 
