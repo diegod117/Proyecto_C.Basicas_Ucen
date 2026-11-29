@@ -2,11 +2,12 @@
 // Página del panel de alertas del laboratorio.
 // Muestra las alertas automáticas de recursos dañados, en mantención
 // o con stock bajo el mínimo en tarjetas organizadas.
-// Cubre: HU-05 (panel de alertas), RF-04
+// Desde la EVA3 (D3) las alertas las calcula Django (GET /api/alertas/).
+// Cubre: HU-05 (panel de alertas), RF-04, CA-05.2 (filtro por tipo)
 
-import { useState } from 'react';
-import type { TipoAlerta } from '../types/Alerta';
-import { generarAlertas } from '../utils/alertas';
+import { useState, useEffect } from 'react';
+import type { Alerta, TipoAlerta } from '../types/Alerta';
+import { obtenerAlertas, cargarAlertas } from '../services/alertasService';
 import TarjetaAlerta from '../components/TarjetaAlerta';
 import './PaginaAlertas.css';
 
@@ -16,8 +17,20 @@ function PaginaAlertas() {
   // Filtro por tipo: 'todas', 'mantencion', 'reparacion' o 'reposicion'
   const [filtroTipo, setFiltroTipo] = useState<'todas' | TipoAlerta>('todas');
 
-  // Generamos las alertas llamando a la función de HU-09
-  const todasLasAlertas = generarAlertas();
+  // Parte con las alertas que ya hay en memoria (se ven al tiro) y el
+  // useEffect de abajo las vuelve a pedir al back por si cambió el inventario.
+  const [todasLasAlertas, setTodasLasAlertas] = useState<Alerta[]>(obtenerAlertas());
+  const [mensajeError, setMensajeError] = useState('');
+
+  // Con [] se ejecuta una sola vez, al abrir la página.
+  useEffect(() => {
+    async function recargarAlertas() {
+      const error = await cargarAlertas();
+      setMensajeError(error);
+      setTodasLasAlertas(obtenerAlertas());
+    }
+    recargarAlertas();
+  }, []);
 
   // Filtramos según la opción elegida por el usuario
   const alertasFiltradas = todasLasAlertas.filter((alerta) => {
@@ -74,6 +87,9 @@ function PaginaAlertas() {
           Reposición ({todasLasAlertas.filter((a) => a.tipo === 'reposicion').length})
         </button>
       </div>
+
+      {/* Si no se pudieron pedir las alertas, se avisa y se muestran las que había */}
+      {mensajeError !== '' && <p className="texto-secundario">{mensajeError}</p>}
 
       {/* Lista de tarjetas de alerta */}
       {alertasFiltradas.length === 0 ? (

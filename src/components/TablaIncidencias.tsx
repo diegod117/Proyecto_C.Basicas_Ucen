@@ -3,8 +3,8 @@
 // Cada fila muestra: fecha, recurso afectado, descripción, quién la registró,
 // estado y una acción para avanzar el estado:
 // de 'pendiente' -> 'en_revision' -> 'resuelta'.
-// El nombre del recurso se obtiene a partir de su recursoId usando
-// obtenerRecursoPorId() del servicio de Johann.
+// El nombre del recurso viene en la misma incidencia (recursoNombre): Django
+// lo manda junto con ella, así no hay que buscar el recurso (EVA3, D3).
 // La columna "Acción" solo la ve el encargado; el departamento solo consulta.
 // Cubre: HU-10 (historial de incidencias y avance de estado), RF-05, RNF-03
 
@@ -13,26 +13,11 @@ import {
   obtenerIncidencias,
   cambiarEstadoIncidencia,
 } from '../services/incidenciasService';
-import { obtenerRecursoPorId } from '../services/recursosService';
 import type { EstadoIncidencia } from '../types/Incidencia';
 import { useUsuario } from '../context/ContextoUsuario';
 import { puedeGestionarIncidencias } from '../utils/permisos';
 import EtiquetaEstadoIncidencia from './EtiquetaEstadoIncidencia';
 import './TablaIncidencias.css';
-
-// nombreDelRecurso
-// Recibe: el id de un recurso.
-// Devuelve: el nombre del recurso, o "Recurso desconocido" si no lo encuentra.
-// Esto es necesario porque la incidencia guarda solo el id (recursoId),
-// no el nombre completo. Así evitamos que el nombre quede desactualizado
-// si alguien lo cambia en el inventario.
-function nombreDelRecurso(recursoId: number): string {
-  const recurso = obtenerRecursoPorId(recursoId);
-  if (recurso !== undefined) {
-    return recurso.nombre;
-  }
-  return 'Recurso desconocido';
-}
 
 // Componente TablaIncidencias
 // No recibe props: el usuario conectado lo lee con useUsuario().
@@ -58,7 +43,7 @@ function TablaIncidencias() {
       // Le pedimos de nuevo la lista al servicio y actualizamos el estado de React
       setIncidencias(obtenerIncidencias());
     } else {
-      alert('Hubo un error al guardar el nuevo estado. Revise su conexión.');
+      alert('No se pudo guardar el nuevo estado.');
     }
   }
 
@@ -92,7 +77,7 @@ function TablaIncidencias() {
             <tr key={incidencia.id}>
               <td>{incidencia.fecha}</td>
               <td>
-                {nombreDelRecurso(incidencia.recursoId)}
+                {incidencia.recursoNombre}
                 {/* Si se indicó una unidad, mostramos su número de serie (HU-12) */}
                 {incidencia.unidad !== undefined && (
                   <span className="tabla-incidencias-unidad"> · unidad {incidencia.unidad}</span>

@@ -30,6 +30,27 @@ export interface Alerta {
   // Mensaje explicativo para el usuario (ej: "Bajo stock mínimo: quedan 3 unidades")
   mensaje: string;
 
-  // Fecha o momento en que se genera la alerta (ej: "2026-10-02")
+  // Fecha o momento en que se genera la alerta (ej: "2026-10-02").
+  // Desde la EVA3 es el momento en que se consultó al back: Django calcula las
+  // alertas en cada petición y no guarda una fecha (hallazgo de D30, CA-05.2).
   fecha: string;
+
+  // Dónde está el recurso (EVA3, D3): lo manda Django junto con la alerta,
+  // así la tarjeta no tiene que buscar el recurso en el inventario.
+  codigoUbicacion: string; // ej: "B307-B1-M2"
+  salaCodigo: string; // ej: "B307"
+}
+
+// ------------------------------------------------------------------
+// AlertaApi (EVA3, D3)
+// ------------------------------------------------------------------
+// Así llega una alerta desde GET /api/alertas/. Django la calcula cada vez
+// (no se guarda en la base) y el servicio la convierte al tipo Alerta.
+export interface AlertaApi {
+  tipo: TipoAlerta;
+  recurso_id: number;
+  recurso_nombre: string;
+  sala_codigo: string; // ej: "B307"
+  codigo_ubicacion: string; // ej: "B307-B1-M2"
+  mensaje: string;
 }

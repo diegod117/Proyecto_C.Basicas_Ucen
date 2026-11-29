@@ -4,11 +4,11 @@
 //   - Mantención (amarillo)
 //   - Reparación (rojo)
 //   - Reposición (azul)
+// La ubicación viene en la misma alerta (la manda Django, EVA3 D3).
 // Cubre: HU-05 (panel de alertas), RF-04
 
 import type { Alerta, TipoAlerta } from '../types/Alerta';
 import { textoTipoAlerta } from '../utils/alertas';
-import { obtenerRecursoPorId } from '../services/recursosService';
 import './TarjetaAlerta.css';
 
 interface PropsTarjetaAlerta {
@@ -43,7 +43,6 @@ function iconoPorTipo(tipo: TipoAlerta): string {
 // Recibe una alerta como prop y la muestra en formato de tarjeta.
 function TarjetaAlerta(props: PropsTarjetaAlerta) {
   const alerta = props.alerta;
-  const recurso = obtenerRecursoPorId(alerta.recursoId);
 
   return (
     <article className={`tarjeta-alerta ${clasePorTipo(alerta.tipo)}`}>
@@ -56,14 +55,11 @@ function TarjetaAlerta(props: PropsTarjetaAlerta) {
 
       <p className="tarjeta-alerta-mensaje">{alerta.mensaje}</p>
 
-      {recurso !== undefined && (
-        <footer className="tarjeta-alerta-footer">
-          <span className="tarjeta-alerta-ubicacion">
-            Ubicación: <strong>{recurso.ubicacion.codigo}</strong> (Torre{' '}
-            {recurso.ubicacion.torre}, Sala {recurso.ubicacion.sala})
-          </span>
-        </footer>
-      )}
+      <footer className="tarjeta-alerta-footer">
+        <span className="tarjeta-alerta-ubicacion">
+          Ubicación: <strong>{alerta.codigoUbicacion}</strong> (Sala {alerta.salaCodigo})
+        </span>
+      </footer>
     </article>
   );
 }
