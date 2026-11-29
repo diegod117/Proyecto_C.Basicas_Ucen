@@ -10,8 +10,8 @@ Tabla de todos los tests del front (EVA3, tarea D6 de `docs/plan-eva3.md`): arch
 
 ## Tests para la demo
 
-Tres tests rápidos y fáciles de explicar. Se corren desde la carpeta del front, sin el back encendido.
-Por ahora solo existen los tests de J10; esta lista se actualiza cuando entren D4 y D5.
+Cuatro tests rápidos y fáciles de explicar. Se corren desde la carpeta del front, sin el back encendido.
+Son de J10 y de D4; esta lista se actualiza cuando entre D5.
 
 1. **Componente (React Testing Library):** al hacer clic en "Limpiar filtros", el componente llama a la función que le pasó la página (se revisa con `jest.fn()`, HU-01).
    `npx jest MensajeSinResultados -t "llama a onLimpiarFiltros"`
@@ -19,6 +19,8 @@ Por ahora solo existen los tests de J10; esta lista se actualiza cuando entren D
    `npx jest api.test -t "arma la URL"`
 3. **pedirApi, errores:** si Django responde 403, `pedirApi` lanza un `ErrorApi` con el mensaje del back, para mostrarlo en pantalla (RNF-03).
    `npx jest api.test -t "lanza ErrorApi"`
+4. **Formulario con una regla de negocio:** si se marca "¿Hubo personas afectadas?" y falta el detalle, el formulario de incidencias avisa, no llama al servicio y conserva lo escrito (servicios simulados con `jest.mock`, HU-04, CA-04.4).
+   `npx jest FormularioIncidencia -t "falta el detalle"`
 
 ---
 
@@ -74,11 +76,20 @@ Pendiente (M4).
 
 ### 3.3 Diego (D4, D5)
 
-Pendiente (D4, D5).
+D4 (incidencias y alertas) — 10 tests. D5: pendiente.
 
 | Archivo | Test | Qué prueba | Cubre | Comando para correrlo solo |
 |---|---|---|---|---|
-| `src/.../Algo.test.ts` | (texto del test) | (qué prueba) | (HU, RF o CA) | `npx jest Algo -t "parte del nombre"` |
+| `src/utils/alertas.test.ts` | devuelve el texto de cada tipo de alerta | `textoTipoAlerta` da "Mantención", "Reparación" y "Reposición" | HU-05, RF-04 | `npx jest utils/alertas.test -t "cada tipo"` |
+| `src/services/alertasService.test.ts` | convertirAlerta arma el id y copia mensaje, ubicación y sala | El adaptador arma el id `alerta-7-reposicion` y copia los datos que manda Django | HU-05, CA-05.2, CA-09.4 | `npx jest alertasService -t "convertirAlerta"` |
+| `src/services/alertasService.test.ts` | cargarAlertas junta todas las páginas y reemplaza la lista | Con `fetch` simulado pide la página 2 y junta 3 alertas; al cargar otra vez siguen siendo 3 | HU-05, CA-05.1 | `npx jest alertasService -t "todas las páginas"` |
+| `src/services/alertasService.test.ts` | con 403 (docente) no es error y deja la lista vacía | Después de cargar una alerta, un 403 devuelve `''` y deja la lista vacía | CA-05.4, RNF-03 | `npx jest alertasService -t "403"` |
+| `src/services/adaptadorIncidencia.test.ts` | convierte el JSON de Django al tipo Incidencia | `convertirIncidencia` cambia los nombres snake_case a los del front y la fecha a `AAAA-MM-DD HH:MM` | HU-04, HU-10, RF-05 | `npx jest adaptadorIncidencia -t "al tipo Incidencia"` |
+| `src/services/adaptadorIncidencia.test.ts` | los datos vacíos de Django quedan como undefined o texto vacío | Sin unidad, sin docente y sin detalle quedan `undefined` o `''` | HU-04, CA-12.4 | `npx jest adaptadorIncidencia -t "datos vacíos"` |
+| `src/components/TarjetaAlerta.test.tsx` | muestra el tipo, el mensaje, la fecha y la ubicación | La tarjeta muestra lo que manda Django y tiene la clase de color de su tipo | HU-05, CA-05.2 | `npx jest TarjetaAlerta -t "muestra el tipo"` |
+| `src/components/FormularioIncidencia.test.tsx` | si hay afectados y falta el detalle, avisa y no registra | Muestra el error, no llama al servicio y conserva la descripción | HU-04, CA-04.4 | `npx jest FormularioIncidencia -t "falta el detalle"` |
+| `src/components/FormularioIncidencia.test.tsx` | con los datos completos llama al servicio y avisa a la página | `agregarIncidencia` recibe el recurso, el id del docente y la descripción, y se avisa a la página | HU-04, RF-05, HU-10 | `npx jest FormularioIncidencia -t "datos completos"` |
+| `src/components/FormularioIncidencia.test.tsx` | si Django rechaza los datos, muestra su mensaje | El mensaje del error del back aparece en el formulario | HU-04, CA-04.4 | `npx jest FormularioIncidencia -t "Django rechaza"` |
 
 <!-- ===== Fin Incidencias, alertas y utils (Diego) ===== -->
 
