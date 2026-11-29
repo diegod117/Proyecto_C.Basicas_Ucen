@@ -11,8 +11,7 @@ import type { FormEvent } from 'react';
 import type { Recurso, EstadoRecurso } from '../types/Recurso';
 import { listaEstadosRecurso, textoEstado } from '../utils/inventario';
 import { validarCambioEstadoUnidades, textoResumenCambioUnidades } from '../utils/cambioEstado';
-import { cambiarEstadoUnidades } from '../services/recursosService';
-import { useUsuario } from '../context/ContextoUsuario';
+import { cambiarEstadoUnidades } from '../services/cambioEstadoService';
 import SelectorUnidades from './SelectorUnidades';
 import './FormularioCambioEstado.css';
 
@@ -25,10 +24,9 @@ interface PropsFormularioCambioEstadoUnidades {
 
 // Componente FormularioCambioEstadoUnidades
 // Recibe: el recurso y la función para avisar que se guardó un cambio.
-// El usuario conectado (su nombre queda en el historial) lo lee con useUsuario().
+// El usuario que hizo el cambio no se envía: Django lo sabe por el token (EVA3).
 // Devuelve: el formulario con la lista de unidades.
 function FormularioCambioEstadoUnidades(props: PropsFormularioCambioEstadoUnidades) {
-  const usuario = useUsuario();
   const recurso = props.recurso;
 
   // Los números de serie de las unidades marcadas. Es una lista de textos.
@@ -49,7 +47,7 @@ function FormularioCambioEstadoUnidades(props: PropsFormularioCambioEstadoUnidad
 
   // guardarCambio
   // Recibe el evento del formulario. No devuelve nada.
-  // Es "async" porque cambiarEstadoUnidades guarda en Firestore.
+  // Es "async" porque cambiarEstadoUnidades guarda en el back (Django).
   async function guardarCambio(evento: FormEvent) {
     evento.preventDefault();
     setMensajeExito('');
@@ -77,7 +75,6 @@ function FormularioCambioEstadoUnidades(props: PropsFormularioCambioEstadoUnidad
       numerosMarcados,
       estadoNuevo,
       motivo,
-      usuario.nombre,
     );
     setGuardando(false);
 

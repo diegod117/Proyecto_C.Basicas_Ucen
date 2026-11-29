@@ -15,12 +15,10 @@
 // si alguien se equivoca, se registra un cambio nuevo que lo corrija.
 // El back tampoco lo permite: /api/movimientos/ no acepta PUT, PATCH ni DELETE (405).
 
-import type { CambioEstado, TipoEntrada, TipoSalida } from '../types/CambioEstado';
-import type { EstadoRecurso } from '../types/Recurso';
+import type { CambioEstado } from '../types/CambioEstado';
 import type { MovimientoApi } from '../types/InventarioApi';
 import { obtenerFechaActual } from '../utils/fechas';
 import { textoEstado } from '../utils/inventario';
-import { estadoNuevoDeSalida } from '../utils/historial';
 import { doc } from 'firebase/firestore';
 import type { WriteBatch } from 'firebase/firestore';
 import { baseDatos } from './firebase';
@@ -101,6 +99,12 @@ export async function recargarHistorialDeRecurso(recursoId: number): Promise<voi
   ordenarPorId();
 }
 
+// ------------------------------------------------------------------
+// TEMPORAL (hasta J9): crearRegistroAlta, asignarIdsSeguidos, agregarRegistroAlLote
+// y agregarRegistroEnMemoria los usa la carga desde Excel (importacionService),
+// que todavía guarda en Firestore. Se quitan cuando use /api/recursos/importar/.
+// ------------------------------------------------------------------
+
 // obtenerSiguienteId
 // No recibe nada. Devuelve el id para un registro nuevo: el mayor que
 // exista más 1. Si dos personas guardan justo al mismo tiempo podrían
@@ -114,38 +118,6 @@ function obtenerSiguienteId(): number {
     }
   }
   return mayorId + 1;
-}
-
-// crearRegistroCambioEstado
-// Recibe: el id del recurso, los dos estados, la cantidad, el motivo y el
-//         nombre del usuario conectado que hizo el cambio. Opcionalmente, el
-//         número de serie de la unidad afectada (HU-12).
-// Devuelve: el registro listo para guardar (con id, fecha y usuario).
-// OJO: solo lo CREA, no lo guarda. Lo guarda recursosService junto con el
-// cambio del recurso (ver agregarRegistroAlLote), para que se guarden juntos.
-export function crearRegistroCambioEstado(
-  recursoId: number,
-  estadoAnterior: EstadoRecurso,
-  estadoNuevo: EstadoRecurso,
-  cantidad: number,
-  motivo: string,
-  nombreUsuario: string,
-  unidad?: string,
-): CambioEstado {
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'cambio_estado',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    estadoAnterior: estadoAnterior,
-    estadoNuevo: estadoNuevo,
-    cantidad: cantidad,
-    motivo: motivo.trim(), // trim() quita espacios sobrantes al inicio y al final
-    usuario: nombreUsuario,
-    valorAnterior: textoEstado(estadoAnterior),
-    valorNuevo: textoEstado(estadoNuevo),
-    unidad: unidad,
-  };
 }
 
 // crearRegistroAlta
@@ -172,102 +144,6 @@ export function crearRegistroAlta(
     motivo: motivo,
     usuario: nombreUsuario,
     valorNuevo: textoEstado('disponible'),
-  };
-}
-
-// crearRegistroEntrada
-// Recibe: el id del recurso, el tipo de entrada (adquisición, préstamo o
-//         reposición), cuántas unidades llegan, el motivo, el usuario, la
-//         fecha en que ocurrió y, si tiene número de serie, el de la unidad.
-// Devuelve: el registro listo para guardar, con tipo 'entrada' (HU-14).
-// Los registros antiguos de reposición siguen existiendo como 'reposicion'
-// porque el historial no se puede modificar.
-export function crearRegistroEntrada(
-  recursoId: number,
-  subtipo: TipoEntrada,
-  cantidad: number,
-  motivo: string,
-  nombreUsuario: string,
-  fechaMovimiento: string,
-  unidad?: string,
-): CambioEstado {
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'entrada',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    // Las unidades que entran no vienen de ningún estado: quedan "disponible"
-    estadoAnterior: 'disponible',
-    estadoNuevo: 'disponible',
-    cantidad: cantidad,
-    motivo: motivo.trim(),
-    usuario: nombreUsuario,
-    valorNuevo: textoEstado('disponible'),
-    unidad: unidad,
-    subtipo: subtipo,
-    fechaMovimiento: fechaMovimiento,
-  };
-}
-
-// crearRegistroSalida
-// Recibe: el id del recurso, el tipo de salida (daño reparable o
-//         irreparable), el estado desde el que salen las unidades, cuántas,
-//         el motivo, el usuario y, si se indicó, el número de serie.
-// Devuelve: el registro listo para guardar, con tipo 'salida'. El daño
-// reparable deja la unidad "en mantención" y el irreparable "dado de baja".
-// La usa registrarSalida (movimientosService, HU-14).
-export function crearRegistroSalida(
-  recursoId: number,
-  subtipo: TipoSalida,
-  estadoOrigen: EstadoRecurso,
-  cantidad: number,
-  motivo: string,
-  nombreUsuario: string,
-  unidad?: string,
-): CambioEstado {
-  const estadoNuevo = estadoNuevoDeSalida(subtipo);
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'salida',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    estadoAnterior: estadoOrigen,
-    estadoNuevo: estadoNuevo,
-    cantidad: cantidad,
-    motivo: motivo.trim(),
-    usuario: nombreUsuario,
-    valorAnterior: textoEstado(estadoOrigen),
-    valorNuevo: textoEstado(estadoNuevo),
-    unidad: unidad,
-    subtipo: subtipo,
-  };
-}
-
-// crearRegistroCambioUbicacion
-// Recibe: el id del recurso, el código de la ubicación anterior, el de la
-//         nueva, el motivo y el usuario.
-// Devuelve: el registro listo para guardar, con tipo 'cambio_ubicacion'.
-// Guarda la ubicación anterior y la nueva (CA-11.3). Lo usará HU-11.
-export function crearRegistroCambioUbicacion(
-  recursoId: number,
-  codigoAnterior: string,
-  codigoNuevo: string,
-  motivo: string,
-  nombreUsuario: string,
-): CambioEstado {
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'cambio_ubicacion',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    // Cambiar de lugar no cambia el estado de las unidades
-    estadoAnterior: 'disponible',
-    estadoNuevo: 'disponible',
-    cantidad: 0,
-    motivo: motivo.trim(),
-    usuario: nombreUsuario,
-    valorAnterior: codigoAnterior,
-    valorNuevo: codigoNuevo,
   };
 }
 

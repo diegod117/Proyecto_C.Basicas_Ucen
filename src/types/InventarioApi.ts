@@ -6,7 +6,7 @@
 // Cubre: EVA3, conexión front-back (J8)
 
 import type { CantidadesPorEstado, EstadoRecurso } from './Recurso';
-import type { TipoMovimiento } from './CambioEstado';
+import type { TipoMovimiento, TipoEntrada, TipoSalida } from './CambioEstado';
 
 // GET /api/categorias/
 export interface CategoriaApi {
@@ -97,4 +97,19 @@ export interface RecursoParaApi {
   observacion: string;
   stock_minimo: number | null;
   fecha_adquisicion: string | null;
+}
+
+// Lo que se manda en un POST a /api/movimientos/ (ver README del back, sección 5.2).
+// Los campos con "?" solo van en algunos tipos de movimiento.
+export interface CuerpoMovimiento {
+  tipo: 'cambio_estado' | 'entrada' | 'salida';
+  recurso: number;
+  motivo: string;
+  unidad?: number; // id de la unidad (equipos e instrumentos)
+  estado_anterior?: EstadoRecurso; // estado de origen (insumos, reactivos...)
+  estado_nuevo?: EstadoRecurso;
+  cantidad?: number;
+  subtipo?: TipoEntrada | TipoSalida;
+  fecha_movimiento?: string;
+  numero_unidad_nueva?: string; // n° de serie de la unidad que entra
 }
