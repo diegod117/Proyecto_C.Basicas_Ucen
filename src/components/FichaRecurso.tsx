@@ -128,8 +128,10 @@ function FichaRecurso(props: PropsFichaRecurso) {
         </div>
 
         {/* Columna derecha (RNF-03): solo el encargado edita el inventario.
-            Los demás roles ven los datos y el historial, pero en lugar
-            de los formularios aparece un aviso. */}
+            Los demás roles ven los datos, pero en lugar de los formularios
+            aparece un aviso. El departamento también ve el historial; el
+            docente no, porque el back no le entrega los movimientos (403),
+            así que su tabla del historial aparece vacía (EVA3). */}
         {puedeCambiarEstado(usuario.rol) && (
           <AccionesRecurso recurso={recurso} onCambio={props.onEstadoCambiado} />
         )}
