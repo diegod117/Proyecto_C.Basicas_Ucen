@@ -1,7 +1,7 @@
 // FormularioIngreso.tsx
 // Formulario para iniciar sesión con correo y contraseña. Va en la columna
 // blanca de la página de ingreso (PaginaLogin).
-// Desde aquí también se puede pedir un correo para recuperar la contraseña:
+// Desde aquí también se llega al aviso de "¿Olvidaste tu contraseña?":
 // en ese caso, en el mismo lugar se muestra FormularioRecuperarContrasena.
 // La lógica es la MISMA que tenía PaginaLogin.tsx antes de J42; solo se
 // movió a este componente (J42) y en J43 se mantuvo sin cambios.
@@ -33,7 +33,7 @@ function FormularioIngreso(props: PropsFormularioIngreso) {
   // manda el mensaje del formulario y se deja de mostrar el que mandó App
   const [yaIntento, setYaIntento] = useState(false);
 
-  // true mientras esperamos la respuesta de Firebase.
+  // true mientras esperamos la respuesta del servidor (Django).
   // Sirve para desactivar el botón y que no se haga clic dos veces.
   const [esperandoRespuesta, setEsperandoRespuesta] = useState(false);
 
@@ -43,7 +43,7 @@ function FormularioIngreso(props: PropsFormularioIngreso) {
 
   // manejarEnvio
   // Recibe el evento del formulario. No devuelve nada.
-  // Es "async" porque tiene que esperar la respuesta de Firebase.
+  // Es "async" porque tiene que esperar la respuesta del servidor.
   async function manejarEnvio(evento: FormEvent<HTMLFormElement>) {
     // Sin esto, el navegador recargaría la página al enviar el formulario.
     evento.preventDefault();
@@ -82,15 +82,11 @@ function FormularioIngreso(props: PropsFormularioIngreso) {
     textoBoton = 'Ingresando…';
   }
 
-  // Si eligió recuperar la contraseña, mostramos ese formulario en el
-  // mismo lugar. Le pasamos el correo que ya escribió y una función
-  // para volver al login.
+  // Si eligió recuperar la contraseña, mostramos ese aviso en el
+  // mismo lugar, con una función para volver al login.
   if (mostrarRecuperacion) {
     return (
-      <FormularioRecuperarContrasena
-        correoInicial={correo}
-        onVolver={() => setMostrarRecuperacion(false)}
-      />
+      <FormularioRecuperarContrasena onVolver={() => setMostrarRecuperacion(false)} />
     );
   }
 
