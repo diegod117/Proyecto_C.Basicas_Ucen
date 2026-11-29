@@ -26,7 +26,7 @@ Por ahora solo existen los tests de J10; esta lista se actualiza cuando entren D
 
 1. Después de traer J10 a tu rama (`git pull origin main`), ejecuta `npm install` una vez: J10 agregó Jest y Testing Library como dependencias de desarrollo.
 2. No hace falta el back, ni `npm run dev`, ni el archivo `.env`. `services/config.ts` se simula con `jest.mock` (ver `src/tests/configuracionJest.ts`) y `fetch` se simula en cada test.
-3. Los comandos se escriben en la carpeta del front. Se probaron en PowerShell y en Git Bash.
+3. Los comandos se escriben en la carpeta del front. Se probaron en Git Bash y en `cmd` (falta probarlos en PowerShell).
 
 ## 2. Comandos
 
