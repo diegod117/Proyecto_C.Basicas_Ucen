@@ -95,6 +95,9 @@ export interface CantidadesPorEstado {
 // serie o de inventario, para saber exactamente cuál se dañó o está en
 // mantención. Ejemplo: { numero: 'FLK-0001', estado: 'disponible' }.
 export interface Unidad {
+  // id de Django (EVA3): el back lo pide para registrar un movimiento de
+  // ESTA unidad. Es opcional porque las unidades nuevas todavía no lo tienen.
+  id?: number;
   numero: string; // número de serie o de inventario (no se repite dentro del recurso)
   estado: EstadoRecurso; // en qué estado está esta unidad en particular
 }
