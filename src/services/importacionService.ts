@@ -1,96 +1,94 @@
 // importacionService.ts
-// Servicio que guarda en Firestore los recursos leídos de la planilla Excel,
-// por tandas. Cada recurso queda con su registro de "alta" en el historial.
+// Servicio que guarda en el back (Django) los recursos leídos de la planilla
+// Excel, por tandas, con POST /api/recursos/importar/ (solo el encargado).
+// El back guarda cada tanda completa o no guarda nada (transaction.atomic).
+// Excepción a J8 (decisión de Johann): si falla, se muestra el mensaje del
+// back (con el número de fila del Excel), no un mensaje genérico.
 // Cubre: HU-16, RF-15 (CA-16.3: se guardan solo las filas válidas; CA-16.4:
-//        los recursos quedan "disponibles"), HU-15 (tandas pequeñas por el
-//        límite de consultas de las reglas de seguridad)
+//        los recursos quedan "disponibles"), EVA3 J9
 
-import { doc, writeBatch } from 'firebase/firestore';
-import { baseDatos } from './firebase';
-import type { Recurso } from '../types/Recurso';
-import type { CambioEstado } from '../types/CambioEstado';
-import type { ResultadoGuardado } from '../types/Importacion';
-import { obtenerSiguienteIdRecurso, agregarRecursoEnMemoria } from './recursosService';
-import {
-  crearRegistroAlta,
-  asignarIdsSeguidos,
-  agregarRegistroAlLote,
-  agregarRegistroEnMemoria,
-} from './historialService';
+import { pedirApi, ErrorApi } from './api';
+import { armarCuerpoRecurso } from './adaptadorRecurso';
+import type { CuerpoRecursoApi } from './adaptadorRecurso';
+import { cargarRecursos } from './recursosService';
+import type { FilaRevisada, ResultadoGuardado } from '../types/Importacion';
 
-// Recursos por tanda. Cada recurso son 2 escrituras (el recurso y su alta en
-// el historial). Firestore acepta 500 escrituras por lote, PERO las reglas de
-// seguridad (HU-15) consultan el documento del usuario (get) en cada
-// escritura, y Firebase limita a 20 las consultas de las reglas en un lote.
-// Por eso cada tanda queda en 9 recursos = 18 escrituras.
+// Recursos por tanda (plan-eva3, sección 4). El back acepta hasta 50, pero
+// con 9 cada petición es corta (el servidor gratuito de Render es lento) y,
+// si una tanda falla, se pierden pocas filas. ~143 recursos = 16 peticiones.
 export const RECURSOS_POR_TANDA = 9;
 
-// Motivo que queda escrito en el historial de cada recurso importado
-const MOTIVO_CARGA = 'Carga inicial desde la planilla Excel';
+// Lo que se envía por cada recurso: lo mismo que POST /api/recursos/ más
+// "fila", el número de fila del Excel. Si el back rechaza la fila, el error
+// viene con ese número y el encargado la encuentra en la planilla.
+// "extends" = tiene todos los campos de CuerpoRecursoApi y además "fila".
+interface CuerpoFilaImportada extends CuerpoRecursoApi {
+  fila: number;
+}
+
+// Lo que responde el back cuando guarda una tanda (201)
+interface RespuestaImportar {
+  recursos_creados: number;
+  unidades_creadas: number;
+}
 
 // guardarRecursosImportados
-// Recibe: los recursos ya revisados (con id 0, el servicio pone los ids) y el
-//         nombre del usuario conectado.
-// Devuelve: una Promise con cuántos se guardaron y los rangos de ids creados.
-// Guarda de a RECURSOS_POR_TANDA recursos; cada tanda es un writeBatch, así
-// que se guarda completa o no se guarda. Si una tanda falla, se detiene (no
-// sigue con las otras) y el resultado dice cuántos alcanzaron a guardarse.
-export async function guardarRecursosImportados(
-  recursos: Recurso[],
-  nombreUsuario: string,
-): Promise<ResultadoGuardado> {
-  const resultado: ResultadoGuardado = {
-    guardados: 0,
-    primerIdRecurso: 0,
-    ultimoIdRecurso: 0,
-    primerIdHistorial: 0,
-    ultimoIdHistorial: 0,
-    fallo: false,
-  };
+// Recibe: las filas válidas de la vista previa (cada una trae su recurso).
+// Devuelve: una Promise con cuántos se guardaron y, si falló, el mensaje.
+// Envía de a RECURSOS_POR_TANDA. Si una tanda falla, se detiene (no sigue
+// con las otras): las tandas anteriores ya quedaron guardadas.
+// Al final SIEMPRE vuelve a pedir los recursos al back, porque la respuesta
+// no trae los ids: así el inventario muestra los nuevos y, si se vuelve a
+// subir la planilla, esas filas aparecen como "Ya está cargado".
+export async function guardarRecursosImportados(validas: FilaRevisada[]): Promise<ResultadoGuardado> {
+  const resultado: ResultadoGuardado = { guardados: 0, fallo: false, mensajeError: '' };
 
-  for (let inicio = 0; inicio < recursos.length; inicio += RECURSOS_POR_TANDA) {
-    const tanda = recursos.slice(inicio, inicio + RECURSOS_POR_TANDA);
+  for (let inicio = 0; inicio < validas.length; inicio += RECURSOS_POR_TANDA) {
+    const tanda = validas.slice(inicio, inicio + RECURSOS_POR_TANDA);
 
-    // Los ids se calculan al empezar CADA tanda, con la memoria ya actualizada
-    // por la tanda anterior: el id de cada recurso es el siguiente + su posición.
-    const primerId = obtenerSiguienteIdRecurso();
-    const recursosConId: Recurso[] = [];
-    const altas: CambioEstado[] = [];
-    for (let i = 0; i < tanda.length; i++) {
-      const recurso = { ...tanda[i], id: primerId + i };
-      recursosConId.push(recurso);
-      altas.push(crearRegistroAlta(recurso.id, recurso.cantidades.disponible, nombreUsuario, MOTIVO_CARGA));
+    // Se arma el JSON de cada fila. armarCuerpoRecurso busca los ids de la
+    // categoría y de la sala; si no los encuentra devuelve null.
+    const cuerpos: CuerpoFilaImportada[] = [];
+    for (const fila of tanda) {
+      if (fila.recurso === null) {
+        continue; // las filas válidas siempre traen recurso; esto es por seguridad
+      }
+      const cuerpo = armarCuerpoRecurso(fila.recurso);
+      if (cuerpo === null) {
+        resultado.fallo = true;
+        resultado.mensajeError = 'Fila ' + fila.numeroFila + ': su categoría o su sala no existen en Configuración.';
+        break;
+      }
+      // "..." copia todos los campos del cuerpo y se le agrega "fila"
+      cuerpos.push({ ...cuerpo, fila: fila.numeroFila });
     }
-    // Todas las altas calcularon el MISMO id (la memoria del historial aún no
-    // las tiene): cada una toma el siguiente al de la anterior.
-    asignarIdsSeguidos(altas);
-
-    const lote = writeBatch(baseDatos);
-    for (let i = 0; i < tanda.length; i++) {
-      lote.set(doc(baseDatos, 'recursos', String(recursosConId[i].id)), recursosConId[i]);
-      agregarRegistroAlLote(lote, altas[i]);
+    if (resultado.fallo) {
+      break;
     }
 
     try {
-      await lote.commit();
+      const respuesta = (await pedirApi('/recursos/importar/', 'POST', { recursos: cuerpos })) as RespuestaImportar;
+      resultado.guardados = resultado.guardados + respuesta.recursos_creados;
     } catch (error) {
-      console.error('Error al guardar una tanda de la planilla en Firestore:', error);
+      console.error('Error al guardar una tanda de la planilla:', error);
       resultado.fallo = true;
-      return resultado; // las tandas anteriores ya quedaron guardadas
+      if (error instanceof ErrorApi) {
+        resultado.mensajeError = error.message;
+      } else {
+        resultado.mensajeError = 'Ocurrió un error inesperado.';
+      }
+      break; // esta tanda no se guardó (ninguna de sus filas); las anteriores sí
     }
+  }
 
-    // Firestore aceptó la tanda: recién ahora la pasamos a la memoria
-    for (let i = 0; i < tanda.length; i++) {
-      agregarRecursoEnMemoria(recursosConId[i]);
-      agregarRegistroEnMemoria(altas[i]);
+  // Volver a pedir los recursos. Si falla, cargarRecursos no borra la memoria
+  // (falla antes de vaciarla): solo faltarán los nuevos hasta recargar la página.
+  if (resultado.guardados > 0) {
+    try {
+      await cargarRecursos();
+    } catch (error) {
+      console.error('Los recursos se guardaron, pero no se pudieron volver a pedir:', error);
     }
-    if (resultado.guardados === 0) {
-      resultado.primerIdRecurso = recursosConId[0].id;
-      resultado.primerIdHistorial = altas[0].id;
-    }
-    resultado.guardados = resultado.guardados + tanda.length;
-    resultado.ultimoIdRecurso = recursosConId[tanda.length - 1].id;
-    resultado.ultimoIdHistorial = altas[tanda.length - 1].id;
   }
   return resultado;
 }

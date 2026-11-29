@@ -83,3 +83,26 @@
   font-size: 12px;
   margin-right: var(--espacio-xs);
 }
+
+/* Recuadro con la contraseña generada (se muestra una sola vez, J9) */
+.usuarios-aviso-contrasena {
+  margin-top: var(--espacio-md);
+  padding: var(--espacio-sm) var(--espacio-md);
+  border: 2px solid var(--color-disponible);
+  border-radius: var(--radio-borde-sm);
+  background-color: var(--color-fondo-menu);
+}
+
+.usuarios-aviso-contrasena p {
+  margin: 0 0 var(--espacio-xs) 0;
+}
+
+/* Letra de ancho fijo para distinguir bien cada carácter.
+   user-select: all selecciona la contraseña completa con un clic (para copiarla) */
+.usuarios-contrasena {
+  font-family: monospace;
+  font-size: 1.3rem;
+  letter-spacing: 1px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}

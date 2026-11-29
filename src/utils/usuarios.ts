@@ -1,32 +1,11 @@
 // usuarios.ts
 // Funciones de ayuda para administrar usuarios desde Configuración: validar un
 // usuario nuevo y validar que un cambio (desactivar o cambiar el rol) no deje
-// al sistema sin encargados. Son funciones puras: no guardan nada ni usan
-// Firebase (eso lo hace services/usuariosService.ts).
+// al sistema sin encargados. Son funciones puras: no guardan nada ni llaman
+// al back (eso lo hace services/usuariosService.ts).
 // Cubre: HU-15, RF-14 (CA-15.2: no se aceptan correos repetidos)
 
 import type { DatosNuevoUsuario, RolUsuario, Usuario } from '../types/Usuario';
-
-// documentoAUsuario
-// Recibe: los datos de un documento de la colección "usuarios" (sin tipo,
-// tal como los entrega Firestore).
-// Devuelve: un Usuario, o null si el documento está mal escrito (por ejemplo
-// con un rol que no existe). "activo" es true salvo que diga false.
-export function documentoAUsuario(datos: Record<string, unknown>): Usuario | null {
-  const rol = datos.rol;
-  if (typeof datos.correo !== 'string' || typeof datos.nombre !== 'string') {
-    return null;
-  }
-  if (typeof rol !== 'string' || !listaRoles.includes(rol as RolUsuario)) {
-    return null;
-  }
-  return {
-    correo: datos.correo.toLowerCase(),
-    nombre: datos.nombre,
-    rol: rol as RolUsuario,
-    activo: datos.activo !== false,
-  };
-}
 
 // Los tres roles, en el orden en que se muestran en las listas
 export const listaRoles: RolUsuario[] = ['encargado', 'docente', 'departamento'];
@@ -46,14 +25,14 @@ export function textoRol(rol: RolUsuario): string {
 // normalizarCorreo
 // Recibe: un correo como lo escribió la persona. Devuelve: el mismo correo sin
 // espacios y en minúsculas. Así "Docente@Prueba.cl" y "docente@prueba.cl"
-// son el mismo usuario (y el mismo documento en Firestore).
+// son el mismo usuario (Django también guarda el correo en minúsculas).
 export function normalizarCorreo(correo: string): string {
   return correo.trim().toLowerCase();
 }
 
 // correoTieneFormatoValido
 // Recibe: un correo. Devuelve: true si tiene la forma algo@dominio.ext, sin
-// espacios y sin "/" (Firestore no acepta "/" en el nombre de un documento).
+// espacios y sin "/" (regla que viene de la versión con Firestore; se mantiene).
 export function correoTieneFormatoValido(correo: string): boolean {
   if (correo === '' || correo.includes(' ') || correo.includes('/')) {
     return false;
@@ -107,8 +86,8 @@ export function contarEncargadosActivos(lista: Usuario[]): number {
 //         quedaría (su rol nuevo y si quedaría activo).
 // Devuelve: un mensaje de error, o '' si el cambio se puede hacer.
 // Simula el cambio y revisa que siga habiendo al menos un encargado activo:
-// si no, nadie podría volver a administrar los usuarios. (Las reglas de
-// Firestore no pueden contar documentos, por eso esta revisión está aquí.)
+// si no, nadie podría volver a administrar los usuarios. El back hace la
+// misma revisión; aquí se repite para no mandar una petición que va a fallar.
 export function validarCambioUsuario(
   lista: Usuario[],
   correo: string,

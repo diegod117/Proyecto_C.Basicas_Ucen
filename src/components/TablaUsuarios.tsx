@@ -1,7 +1,7 @@
 // TablaUsuarios.tsx
 // Tabla de la sección Usuarios de Configuración: nombre, correo, rol (se puede
 // cambiar), estado (Activo o Desactivado, siempre con texto) y las acciones
-// Desactivar / Activar y Reenviar acceso. No guarda nada: avisa a la sección.
+// Desactivar / Activar y Generar contraseña nueva. No guarda nada: avisa a la sección.
 // Usa los estilos de SeccionUsuarios.css.
 // Cubre: HU-15, RF-14 (CA-15.3: el encargado cambia el rol o desactiva un usuario)
 
@@ -16,7 +16,9 @@ interface PropsTablaUsuarios {
   ocupado: boolean;
   onCambiarRol: (correo: string, rol: RolUsuario) => void;
   onCambiarActivo: (correo: string, activo: boolean) => void;
-  onReenviar: (correo: string) => void;
+  // Genera otra contraseña al azar. En la fila propia SÍ se puede usar: así el
+  // encargado cambia su propia contraseña (ej: en producción, J11).
+  onGenerarContrasena: (correo: string) => void;
 }
 
 // Componente TablaUsuarios
@@ -85,9 +87,9 @@ function TablaUsuarios(props: PropsTablaUsuarios) {
                     type="button"
                     className="boton-secundario usuarios-boton"
                     disabled={props.ocupado || !usuario.activo}
-                    onClick={() => props.onReenviar(usuario.correo)}
+                    onClick={() => props.onGenerarContrasena(usuario.correo)}
                   >
-                    Reenviar acceso
+                    Generar contraseña nueva
                   </button>
                 </td>
               </tr>
