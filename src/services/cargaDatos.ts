@@ -46,13 +46,26 @@ async function cargarUnaVez(): Promise<string> {
     await cargarConfiguracion();
     await cargarRecursos();
     await cargarHistorial();
-    await cargarIncidencias();
-    await cargarReservas();
   } catch (error) {
     // console.error muestra el error técnico en la consola del navegador
     // (F12), para poder revisarlo. Al usuario le mostramos un mensaje simple.
-    console.error('Error al cargar los datos desde Firestore:', error);
+    console.error('Error al cargar los datos:', error);
     return 'No se pudieron cargar los datos del inventario. Revisa tu conexión a internet.';
+  }
+
+  // Temporal hasta M3/D3/J12: incidencias y reservas todavía se leen de
+  // Firestore, que ya no tiene sesión (el login ahora es con Django). Para
+  // que el inventario se pueda usar mientras tanto, si fallan solo se avisa
+  // en la consola y la app sigue (esas pantallas quedan sin datos).
+  try {
+    await cargarIncidencias();
+  } catch (error) {
+    console.error('Temporal hasta M3/D3/J12: no se cargaron las incidencias:', error);
+  }
+  try {
+    await cargarReservas();
+  } catch (error) {
+    console.error('Temporal hasta M3/D3/J12: no se cargaron las reservas:', error);
   }
   return '';
 }
