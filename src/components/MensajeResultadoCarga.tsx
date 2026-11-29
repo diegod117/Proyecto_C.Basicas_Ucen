@@ -1,7 +1,7 @@
 // MensajeResultadoCarga.tsx
-// Mensaje final de la carga: "X recursos cargados, Y con errores" y los ids
-// que se crearon (sirven para encontrarlos en la consola de Firebase si hubiera
-// que borrarlos a mano). Si una tanda falló, lo explica.
+// Mensaje final de la carga: "X recursos cargados, Y con errores". Avisa que
+// el historial de los recursos importados empieza vacío (el back todavía no
+// registra el "alta"). Si una tanda falló, lo explica con el mensaje del back.
 // Usa los estilos de PaginaCargaExcel.css.
 // Cubre: HU-16, RF-15 (CA-16.3)
 
@@ -33,16 +33,19 @@ function MensajeResultadoCarga(props: PropsMensajeResultadoCarga) {
       </h3>
       {guardado.guardados > 0 && (
         <p>
-          Ids de recursos creados: del {guardado.primerIdRecurso} al {guardado.ultimoIdRecurso}.
-          Ids del historial: del {guardado.primerIdHistorial} al {guardado.ultimoIdHistorial}.
+          Cada recurso quedó &quot;disponible&quot;. El historial de estos recursos empieza vacío (el
+          servidor todavía no registra el alta).
         </p>
       )}
       {guardado.fallo && (
-        <p className="carga-error">
-          La carga se detuvo porque Firestore no aceptó una tanda: quedaron {datos.sinGuardar}{' '}
-          recursos sin guardar. Vuelve a subir el archivo: los que ya se guardaron se detectan
-          como repetidos y no se duplican.
-        </p>
+        <>
+          <p className="carga-error">
+            La carga se detuvo: el servidor rechazó una tanda y ninguno de sus recursos se guardó. Ya
+            quedaron guardados {guardado.guardados} recursos; al volver a subir la planilla, esos
+            aparecen como &quot;Ya está cargado&quot;. Quedaron {datos.sinGuardar} recursos sin guardar.
+          </p>
+          <p className="carga-error">Detalle: {guardado.mensajeError}</p>
+        </>
       )}
       <Link to="/inventario">Ver el inventario</Link>
     </div>
