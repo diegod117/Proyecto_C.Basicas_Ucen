@@ -1,0 +1,34 @@
+# 2026-11-28 — J47: servicios de inventario contra Django (EVA3, J8) (Johann)
+
+**HU trabajada:** tarea J8 de `docs/plan-eva3.md` (servicios de configuración, recursos, unidades, movimientos e historial). Mantiene funcionando RF-08, RF-10, RNF-05, HU-01, HU-02 (CA-02.2, CA-02.4), HU-06 (CA-06.1, CA-06.3), HU-11 (CA-11.1 a CA-11.3), HU-12 (CA-12.1 a CA-12.3), HU-13, HU-14 (CA-14.1 a CA-14.3) y RNF-06, ahora contra el back. Rama: `feature/eva3-j8-servicios-inventario`.
+
+**Qué se hizo:**
+- `configuracionService.ts`: categorías, torres y salas se leen y crean con `pedirApi` (`/categorias/`, `/torres/`, `/salas/`, todas las páginas). Adaptadores `convertirCategoria`, `convertirTorre` y `convertirSala`. La **clave** de la categoría no existe en Django: se calcula desde el nombre con `crearClaveCategoria` ("Instalación" → `instalacion`), así los filtros y la validación de repetidas siguen igual. Nuevas: `obtenerCategoriaPorId` y `obtenerIdSala`.
+- `adaptadorRecurso.ts` (nuevo): `convertirRecurso` (JSON snake_case → `Recurso`) y `armarCuerpoRecurso` (al revés, para el POST). Las cantidades vienen calculadas por Django; `unidades` solo existe si la categoría usa n° de serie (igual que el back).
+- `recursosService.ts`: `cargarRecursos` desde `/recursos/`; `volverAPedirRecurso(id)` pide el recurso después de cada cambio y **copia los campos sobre el mismo objeto** (`Object.assign`), porque los formularios siguen usando `props.recurso` después del `await`. `agregarRecurso` hace POST del recurso y un POST por unidad en `/unidades/`; si falla una unidad, borra el recurso recién creado (DELETE) y devuelve `null`.
+- `cambioEstadoService.ts` (nuevo): `cambiarEstadoRecurso` y `cambiarEstadoUnidades` salieron de `recursosService` y ahora son `POST /movimientos/` con `tipo: 'cambio_estado'`.
+- `movimientosService.ts`: entradas y salidas son `POST /movimientos/`; el cambio de ubicación es `PATCH /recursos/{id}/` (el back arma el código y guarda solo el registro con la ubicación anterior y la nueva). `guardarMovimientos` envía uno por uno (en el back cada movimiento de un equipo es de UNA unidad), se detiene en el primer error y siempre vuelve a pedir el recurso y su historial. Antes de enviar, `buscarIdsUnidades` revisa que todos los números marcados existan (si no, `false` sin llamar al back). Se mantiene el máximo de 18 unidades por operación.
+- `historialService.ts`: `cargarHistorial` lee `/movimientos/`; `convertirMovimiento` pasa la fecha ISO a `"AAAA-MM-DD HH:MM"` (Django ya la entrega en hora de Chile, `-03:00`); `recargarHistorialDeRecurso(id)` quita de la memoria solo los registros de ese recurso, agrega los nuevos y reordena por id. **Este archivo sigue importando `firebase/firestore`**, solo por `agregarRegistroAlLote`, que usa la carga desde Excel hasta J9.
+- Tipos: `id?` opcional en `Categoria`, `Torre`, `Sala` y `Unidad` (el back pide ids; los formularios arman objetos nuevos sin id).
+- **Se aparta un poco de "los componentes no se tocan"** (decisión de Johann): las 6 funciones de guardar ya no reciben `nombreUsuario` (Django saca el usuario del token y `noUnusedParameters` no deja un parámetro sin usar). En `FormularioCambioEstado`, `FormularioCambioEstadoUnidades`, `FormularioEntrada`, `FormularioSalida`, `FormularioCambioUbicacion` y `FormularioNuevoRecurso` solo se quitó `useUsuario` (lo usaban solo para el nombre), el argumento y comentarios; los dos de cambio de estado importan desde `cambioEstadoService`. En `FichaRecurso` solo cambió un comentario: el docente ve el historial vacío.
+- `cargaDatos.ts`: **temporal hasta M3/D3/J12**, incidencias y reservas van en su propio try/catch que solo escribe en la consola, para que el inventario se pueda usar mientras siguen en Firestore.
+
+**Limitaciones y pendientes:**
+- Los formularios siguen mostrando su mensaje genérico de error; el mensaje del back (`ErrorApi.message`) solo se ve en la consola (F12).
+- Docente: `/api/movimientos/` le responde 403, así que su historial queda vacío (sin error).
+- Varias unidades no son "todo o nada": si falla el 3.º de 5 movimientos, los 2 primeros quedan guardados (la pantalla muestra lo real).
+- **Pendiente del back (2 tareas):** (1) `POST /api/recursos/` no crea el movimiento de "alta", así que el historial de un recurso nuevo parte vacío; (2) el PATCH de ubicación no guarda el `motivo` (el front ya lo envía, el back lo ignora).
+- Estado conocido: `importacionService` sigue en Firestore hasta J9; reservas e incidencias siguen en Firestore (con los ids viejos de recursos) hasta M3 y D3.
+
+**Cómo se probó:**
+- `npm run build` y `npm run lint` sin errores en cada commit.
+- Script de Node que carga los servicios reales con Vite contra el back local (`main` al día, con J4). La copia local no tenía Postgres disponible, así que el back corrió con `DATABASE_URL` apuntando a un SQLite temporal (fuera del repo) y los fixtures. 33 revisiones OK: carga de las 3 listas y de los recursos, categoría con tilde (`Óptica J8` → `optica_j8_...`), torre y sala nuevas, torre repetida → false, recurso con 2 unidades (código `Z101-B1-M2` armado por el back), rollback con unidad repetida, cambio de estado de 1 unidad (misma referencia en memoria), entrada con n° de serie, salida irreparable, insumo (cambio de estado, entrada, salida), cantidad mayor a la disponible → false, número inexistente → false sin llamar al back, cambio de ubicación con su registro, hora del historial igual a la hora de Chile, departamento lee el historial pero recibe 403 al registrar, docente carga sin error con historial vacío.
+- `cargarTodosLosDatos` termina sin error aunque incidencias y reservas fallen en Firestore.
+- CORS deja pasar `PATCH`, `DELETE` y `POST` desde `localhost:5173`.
+
+**Cómo probarlo en el navegador:** con el back corriendo y `.env` creado, `npm run dev`:
+- `encargado@prueba.cl` / `prueba123`: Configuración → agregar categoría, torre y sala y recargar; Inventario → agregar un equipo con 2 n° de serie; en su ficha cambiar el estado de 1 unidad, registrar una entrada y una salida, y cambiar la ubicación: las cantidades y el historial se actualizan.
+- `departamento@prueba.cl`: ve el historial, sin formularios.
+- `docente@prueba.cl`: ve los recursos y el historial vacío.
+
+**Archivos tocados:** `src/services/configuracionService.ts`, `src/services/adaptadorRecurso.ts`, `src/services/recursosService.ts`, `src/services/cambioEstadoService.ts`, `src/services/movimientosService.ts`, `src/services/historialService.ts`, `src/services/cargaDatos.ts`, `src/types/Configuracion.ts`, `src/types/Recurso.ts`, `src/components/FormularioCambioEstado.tsx`, `src/components/FormularioCambioEstadoUnidades.tsx`, `src/components/FormularioEntrada.tsx`, `src/components/FormularioSalida.tsx`, `src/components/FormularioCambioUbicacion.tsx`, `src/components/FormularioNuevoRecurso.tsx`, `src/components/FichaRecurso.tsx`, `docs/avance/2026-11-28-J47-eva3-servicios-inventario.md`.
