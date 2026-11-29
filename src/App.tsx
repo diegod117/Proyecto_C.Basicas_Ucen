@@ -25,7 +25,7 @@ import PaginaConfiguracion from './pages/PaginaConfiguracion';
 import PaginaCargaExcel from './pages/PaginaCargaExcel';
 import CargadorDatos from './components/CargadorDatos';
 import { ContextoUsuario } from './context/ContextoUsuario';
-import { generarAlertas } from './utils/alertas';
+import { obtenerAlertas, cargarAlertas, vaciarAlertas } from './services/alertasService';
 import { escucharSesion, cerrarSesion } from './services/authService';
 import { puedeVerPagina } from './utils/permisos';
 
@@ -107,16 +107,37 @@ function App() {
 
   // registrarCambioInventario
   // No recibe ni devuelve nada. La llama la página de inventario
-  // (a través de sus props) cada vez que se guarda un cambio de estado.
+  // (a través de sus props) cada vez que se guarda un cambio de estado,
+  // y CargadorDatos cuando terminan de llegar los datos del login.
   function registrarCambioInventario() {
     setCambiosInventario(cambiosInventario + 1);
+    recargarAlertasDelMenu();
   }
 
-  // Cantidad de alertas activas calculadas automáticamente a partir
-  // del inventario (HU-05). Se le pasa al menú como prop numérica.
-  // Como se calcula en cada dibujo de App, se actualiza sola cuando
-  // cambia cambiosInventario (por ejemplo, si un recurso pasa a "dañado").
-  const totalAlertas = generarAlertas().length;
+  // recargarAlertasDelMenu (EVA3, D3)
+  // Las alertas ahora las calcula Django: después de cada cambio se vuelven a
+  // pedir y, al llegar, App se redibuja con el contador nuevo. El try/catch
+  // evita que un error quede como promesa rechazada sin manejar.
+  async function recargarAlertasDelMenu() {
+    // El docente no ve alertas (CA-05.4): no se piden y la lista queda vacía
+    if (usuarioActual === null || !puedeVerPagina(usuarioActual.rol, 'alertas')) {
+      vaciarAlertas();
+      return;
+    }
+    try {
+      const error = await cargarAlertas();
+      if (error !== '') {
+        console.error('No se pudo actualizar el contador de alertas:', error);
+      }
+    } catch (error) {
+      console.error('No se pudo actualizar el contador de alertas:', error);
+    }
+    setCambiosInventario((valorAnterior) => valorAnterior + 1);
+  }
+
+  // Cantidad de alertas que entregó el back (HU-05, CA-05.1). Se le pasa
+  // al menú como prop numérica y se recalcula en cada dibujo de App.
+  const totalAlertas = obtenerAlertas().length;
 
   // manejarCerrarSesion
   // No recibe ni devuelve nada. La llama el botón "Cerrar sesión" del menú.
