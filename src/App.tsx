@@ -62,7 +62,7 @@ function App() {
   // conexión). Se muestra en la pantalla de login.
   const [mensajeSesion, setMensajeSesion] = useState('');
 
-  // true mientras Firebase revisa si ya había una sesión guardada.
+  // true mientras se revisa si ya había una sesión guardada (un token en el navegador).
   // Sin esto, al recargar la página se vería el login por un instante
   // aunque el usuario ya estuviera conectado.
   const [revisandoSesion, setRevisandoSesion] = useState(true);
@@ -77,7 +77,7 @@ function App() {
 
   // useEffect ejecuta código DESPUÉS de dibujar la pantalla.
   // Con el arreglo vacío [] al final, se ejecuta UNA sola vez, al abrir la app.
-  // Aquí empezamos a escuchar los cambios de sesión de Firebase: cada vez
+  // Aquí empezamos a escuchar los cambios de sesión (authService): cada vez
   // que alguien inicia o cierra sesión, se actualiza usuarioActual.
   useEffect(() => {
     const dejarDeEscuchar = escucharSesion((usuario, mensaje) => {
@@ -122,12 +122,13 @@ function App() {
   // No recibe ni devuelve nada. La llama el botón "Cerrar sesión" del menú.
   // Volvemos a /inventario para que el próximo usuario parta desde el inicio.
   // App muestra el login sola gracias a escucharSesion.
-  async function manejarCerrarSesion() {
+  // Ya no es "async": cerrar sesión es borrar el token del navegador (EVA3, J7).
+  function manejarCerrarSesion() {
     navegar('/inventario');
-    await cerrarSesion();
+    cerrarSesion();
   }
 
-  // Mientras Firebase responde, mostramos un aviso simple.
+  // Mientras el back responde si el token guardado sirve, mostramos un aviso simple.
   if (revisandoSesion) {
     return <p className="contenido-pagina texto-secundario">Cargando...</p>;
   }
