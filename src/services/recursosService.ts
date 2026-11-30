@@ -4,7 +4,7 @@
 // Cubre: HU-01, RF-02 (consultar el inventario),
 //        RNF-06 (desde la EVA3 los recursos se leen y se guardan en la API de Django, J8),
 //        agregar recursos nuevos desde la página de inventario,
-//        HU-16 (ids y memoria para la carga desde Excel)
+//        HU-16 (la carga desde Excel recarga la lista al terminar)
 // Los cambios de estado, entradas y salidas están en cambioEstadoService.ts y
 // movimientosService.ts: este archivo solo carga, entrega y agrega recursos.
 
@@ -94,29 +94,6 @@ export function obtenerRecursoPorId(id: number): Recurso | undefined {
 
   // Si el for terminó sin encontrarlo, el recurso no existe
   return undefined;
-}
-
-// obtenerSiguienteIdRecurso
-// Recibe: nada. Devuelve: el id para un recurso nuevo (el mayor que exista + 1).
-// TEMPORAL: la usa la carga desde Excel (importacionService) mientras sigue en
-// Firestore. Se quita en J9, cuando la carga use /api/recursos/importar/.
-export function obtenerSiguienteIdRecurso(): number {
-  let mayorId = 0;
-  for (const recurso of listaRecursos) {
-    if (recurso.id > mayorId) {
-      mayorId = recurso.id;
-    }
-  }
-  return mayorId + 1;
-}
-
-// agregarRecursoEnMemoria
-// TEMPORAL (hasta J9, igual que obtenerSiguienteIdRecurso).
-// Recibe: un recurso que YA se guardó. No devuelve nada.
-// Lo agrega al final de la copia en memoria (los ids van en aumento, así que
-// la lista sigue ordenada). Lo usa la carga desde Excel después de cada tanda.
-export function agregarRecursoEnMemoria(recurso: Recurso): void {
-  listaRecursos.push(recurso);
 }
 
 // agregarRecurso

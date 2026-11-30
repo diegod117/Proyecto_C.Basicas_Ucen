@@ -1,7 +1,7 @@
 // SeccionUsuarios.tsx
 // Sección "Usuarios" de la página Configuración (solo el encargado, CA-15.1):
 // lista los usuarios con su rol y estado, permite cambiar el rol, desactivar o
-// activar, reenviar el acceso y agregar usuarios nuevos.
+// activar, generar una contraseña nueva y agregar usuarios nuevos.
 // Los usuarios se descargan aquí (y no al iniciar sesión) porque solo el
 // encargado puede leer la lista completa.
 // Usa los estilos de PaginaConfiguracion.css y SeccionUsuarios.css.
@@ -14,7 +14,7 @@ import {
   cargarUsuarios,
   obtenerUsuarios,
   modificarUsuario,
-  reenviarAcceso,
+  generarContrasenaNueva,
 } from '../services/usuariosService';
 import FormularioNuevoUsuario from './FormularioNuevoUsuario';
 import TablaUsuarios from './TablaUsuarios';
@@ -55,7 +55,7 @@ function SeccionUsuarios() {
     setCambios((anterior) => anterior + 1);
   }
 
-  // cambiarRol / cambiarActivo / reenviar
+  // cambiarRol / cambiarActivo / nuevaContrasena
   // Reciben el correo del usuario (y el valor nuevo). Llaman al servicio y
   // muestran el resultado. El servicio revisa que quede un encargado activo.
   async function cambiarRol(correo: string, rol: RolUsuario) {
@@ -73,11 +73,13 @@ function SeccionUsuarios() {
     mostrar(error === '' ? exito : error, error !== '');
   }
 
-  async function reenviar(correo: string) {
+  // nuevaContrasena: el back no manda correos, así que el mensaje trae la
+  // contraseña nueva para que el encargado se la entregue a la persona.
+  async function nuevaContrasena(correo: string) {
     setOcupado(true);
-    const error = await reenviarAcceso(correo);
+    const resultado = await generarContrasenaNueva(correo);
     setOcupado(false);
-    mostrar(error === '' ? 'Se envió el enlace para crear la contraseña a ' + correo + '.' : error, error !== '');
+    mostrar(resultado.mensaje, !resultado.ok);
   }
 
   return (
@@ -95,7 +97,7 @@ function SeccionUsuarios() {
           ocupado={ocupado}
           onCambiarRol={cambiarRol}
           onCambiarActivo={cambiarActivo}
-          onReenviar={reenviar}
+          onNuevaContrasena={nuevaContrasena}
         />
       )}
 
@@ -105,7 +107,7 @@ function SeccionUsuarios() {
         <>
           <h4 className="usuarios-subtitulo">Agregar usuario</h4>
           <p className="texto-secundario usuarios-ayuda">
-            Se crea su cuenta y se le envía un correo con el enlace para crear su contraseña.
+            Se crea su cuenta con una contraseña inicial, que aparece una sola vez: anótala y entrégasela.
           </p>
           <FormularioNuevoUsuario onAgregado={(texto) => mostrar(texto, false)} />
         </>

@@ -6,22 +6,16 @@
 // cambio. Aquí se LEEN con GET /api/movimientos/ y se pasan al tipo CambioEstado
 // con adaptadorMovimiento.ts.
 // Cubre: HU-06 (historial de movimientos), RF-04 (reposición), RF-13 (entradas y salidas),
-//        HU-16 (alta con motivo propio en la carga desde Excel),
 //        RF-10 (cambio de ubicación), RNF-06
 
 // RNF-06 pide que el historial "no se pierda ni se sobrescriba".
-// Por eso este servicio SOLO tiene funciones para AGREGAR y LEER registros.
+// Por eso este servicio SOLO LEE registros (los crea el back al registrar un movimiento).
 // No existe ninguna función para borrar ni para modificar un registro:
 // si alguien se equivoca, se registra un cambio nuevo que lo corrija.
 // El back tampoco lo permite: /api/movimientos/ no acepta PUT, PATCH ni DELETE (405).
 
 import type { CambioEstado } from '../types/CambioEstado';
 import type { MovimientoApi } from '../types/InventarioApi';
-import { obtenerFechaActual } from '../utils/fechas';
-import { textoEstado } from '../utils/inventario';
-import { doc } from 'firebase/firestore';
-import type { WriteBatch } from 'firebase/firestore';
-import { baseDatos } from './firebase';
 import { pedirTodasLasPaginas, ErrorApi } from './api';
 import { convertirMovimiento } from './adaptadorMovimiento';
 
@@ -97,84 +91,6 @@ export async function recargarHistorialDeRecurso(recursoId: number): Promise<voi
     listaHistorial.push(registro);
   }
   ordenarPorId();
-}
-
-// ------------------------------------------------------------------
-// TEMPORAL (hasta J9): crearRegistroAlta, asignarIdsSeguidos, agregarRegistroAlLote
-// y agregarRegistroEnMemoria los usa la carga desde Excel (importacionService),
-// que todavía guarda en Firestore. Se quitan cuando use /api/recursos/importar/.
-// ------------------------------------------------------------------
-
-// obtenerSiguienteId
-// No recibe nada. Devuelve el id para un registro nuevo: el mayor que
-// exista más 1. Si dos personas guardan justo al mismo tiempo podrían
-// calcular el mismo id; en ese caso las reglas de J27 rechazan el segundo
-// (no se puede sobrescribir un registro) y el formulario muestra un error.
-function obtenerSiguienteId(): number {
-  let mayorId = 0;
-  for (const registro of listaHistorial) {
-    if (registro.id > mayorId) {
-      mayorId = registro.id;
-    }
-  }
-  return mayorId + 1;
-}
-
-// crearRegistroAlta
-// Recibe: el id del recurso nuevo, sus unidades iniciales, el nombre del
-//         usuario conectado y, si se quiere, un motivo distinto al normal
-//         (la carga desde Excel escribe "Carga inicial desde la planilla Excel").
-// Devuelve: el registro listo para guardar, con tipo 'alta'. Así el
-// historial de cada recurso empieza el día en que se agregó (RNF-06).
-export function crearRegistroAlta(
-  recursoId: number,
-  cantidad: number,
-  nombreUsuario: string,
-  motivo: string = 'Alta del recurso en el inventario',
-): CambioEstado {
-  return {
-    id: obtenerSiguienteId(),
-    tipo: 'alta',
-    recursoId: recursoId,
-    fecha: obtenerFechaActual(),
-    // Las unidades iniciales entran como "disponible"
-    estadoAnterior: 'disponible',
-    estadoNuevo: 'disponible',
-    cantidad: cantidad,
-    motivo: motivo,
-    usuario: nombreUsuario,
-    valorNuevo: textoEstado('disponible'),
-  };
-}
-
-// asignarIdsSeguidos
-// Recibe: varios registros recién creados (que todavía no están en la memoria).
-// No devuelve nada. Como todos calcularon "el mayor id + 1" sobre la misma
-// memoria, tendrían el MISMO id: cada uno toma el siguiente al del anterior
-// para que no se pisen al guardarlos juntos.
-export function asignarIdsSeguidos(registros: CambioEstado[]): void {
-  for (let i = 1; i < registros.length; i++) {
-    registros[i].id = registros[i - 1].id + 1;
-  }
-}
-
-// agregarRegistroAlLote
-// Recibe: un lote de escrituras (writeBatch) y un registro.
-// No devuelve nada: agrega "guardar este registro" al lote. El lote se
-// envía después, en recursosService, junto con el cambio del recurso.
-// Así este servicio sigue siendo el único que sabe que la colección se
-// llama "historial".
-export function agregarRegistroAlLote(lote: WriteBatch, registro: CambioEstado): void {
-  lote.set(doc(baseDatos, 'historial', String(registro.id)), registro);
-}
-
-// agregarRegistroEnMemoria
-// Recibe: un registro que YA se guardó en Firestore.
-// Lo agrega al final de la copia en memoria, para que se vea en la ficha
-// sin tener que volver a descargar todo.
-export function agregarRegistroEnMemoria(registro: CambioEstado): void {
-  // push() agrega el registro AL FINAL de la lista (no reemplaza nada)
-  listaHistorial.push(registro);
 }
 
 // obtenerHistorialDeRecurso
