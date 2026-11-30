@@ -36,9 +36,40 @@ export interface Reserva {
 // ------------------------------------------------------------------
 // Estado de una reserva según la hora
 // ------------------------------------------------------------------
-// No se guarda en Firestore: se calcula cada vez comparando la fecha y
+// No se guarda en la base de datos: se calcula cada vez comparando la fecha y
 // las horas de la reserva con la hora actual (ver utils/estadoReserva.ts).
 //   - 'programada': todavía no empieza
 //   - 'en_curso':   está pasando ahora; sus unidades no están en el laboratorio
 //   - 'realizada':  ya terminó; queda en el historial y las unidades vuelven
 export type EstadoReserva = 'programada' | 'en_curso' | 'realizada';
+
+// ------------------------------------------------------------------
+// ReservaApi (EVA3, M3)
+// ------------------------------------------------------------------
+// Así llega una reserva desde GET/POST/PATCH /api/reservas/.
+// Los nombres van en snake_case porque así los entrega Django;
+// adaptadorReserva.ts la convierte al tipo Reserva de arriba.
+export interface ReservaApi {
+  id: number;
+  recurso: number;
+  docente?: string;
+  docente_nombre?: string;
+  fecha: string; // formato "AAAA-MM-DD"
+  hora_inicio: string; // formato "HH:MM:SS" o "HH:MM"
+  hora_fin: string; // formato "HH:MM:SS" o "HH:MM"
+  cantidad: number;
+  asignatura: string;
+  sala?: string;
+  sala_codigo?: string;
+  cancelada?: boolean;
+  estado?: string;
+}
+
+// ------------------------------------------------------------------
+// DisponibilidadApi (EVA3, M3)
+// ------------------------------------------------------------------
+// Respuesta de GET /api/disponibilidad/ para un recurso, fecha y horario.
+export interface DisponibilidadApi {
+  disponibles?: number;
+  disponible?: number;
+}
