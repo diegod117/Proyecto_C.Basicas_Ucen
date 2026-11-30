@@ -62,13 +62,21 @@ Cada integrante edita **solo su sección** (entre sus marcadores). Los tests van
 
 <!-- ===== Reservas (Martín) ===== -->
 
-### 3.2 Martín (M4)
-
-Pendiente (M4).
+### 3.2 Martín (M4) — 11 tests
 
 | Archivo | Test | Qué prueba | Cubre | Comando para correrlo solo |
 |---|---|---|---|---|
-| `src/.../Algo.test.ts` | (texto del test) | (qué prueba) | (HU, RF o CA) | `npx jest Algo -t "parte del nombre"` |
+| `src/utils/disponibilidad.test.ts` | validarCamposReserva avisa si la hora de fin no es posterior al inicio | Rechaza un horario donde `horaFin <= horaInicio` | HU-03 | `npx jest disponibilidad.test -t "hora de fin"` |
+| `src/utils/disponibilidad.test.ts` | validarCamposReserva devuelve vacío cuando todos los datos son válidos | Con todos los campos válidos no hay mensaje de error | HU-03 | `npx jest disponibilidad.test -t "datos son válidos"` |
+| `src/utils/disponibilidad.test.ts` | seCruzanHorarios detecta solapamiento el mismo día y descarta días distintos | Detecta choques en la misma fecha y los descarta si no se topan o son otro día | HU-07 | `npx jest disponibilidad.test -t "seCruzanHorarios"` |
+| `src/utils/estadoReserva.test.ts` | obtenerEstadoReserva distingue programada, en_curso y realizada | Con reloj fijo distingue los 3 estados según la hora actual | RF-03, HU-07 | `npx jest estadoReserva.test -t "distingue"` |
+| `src/utils/estadoReserva.test.ts` | textoEstadoReserva devuelve el texto legible de cada estado | Devuelve "Programada", "En curso" y "Realizada" | RF-03 | `npx jest estadoReserva.test -t "texto legible"` |
+| `src/services/adaptadorReserva.test.ts` | convierte el JSON de Django al tipo Reserva y recorta las horas a HH:MM | `convertirReserva` pasa snake_case a `Reserva` y recorta `HH:MM:SS` a `HH:MM` | HU-03, RF-03 | `npx jest adaptadorReserva -t "recorta las horas"` |
+| `src/services/reservasService.test.ts` | cargarReservas junta todas las páginas y omite reservas canceladas | Sigue `next` entre páginas y descarta reservas con `cancelada: true` | RF-03, EVA3 (M3) | `npx jest reservasService -t "todas las páginas"` |
+| `src/services/reservasService.test.ts` | consultarDisponibilidad consulta /api/disponibilidad/ y devuelve las unidades libres | Pide `/api/disponibilidad/` con recurso, fecha y horario | HU-07, EVA3 (M3) | `npx jest reservasService -t "consultarDisponibilidad"` |
+| `src/services/reservasService.test.ts` | agregarReserva envía POST en snake_case y cancelarReserva envía PATCH | Prueba `POST /api/reservas/` y `PATCH /api/reservas/{id}/` con `fetch` simulado | HU-03, RF-03 | `npx jest reservasService -t "agregarReserva"` |
+| `src/components/FormularioReserva.test.tsx` | muestra error si se envía sin elegir recurso y no llama a fetch | Al enviar vacío muestra el aviso y no dispara peticiones | HU-03 | `npx jest FormularioReserva -t "sin elegir recurso"` |
+| `src/components/FormularioReserva.test.tsx` | envía una reserva válida por fetch y avisa a la página | Calcula disponibilidad, envía `POST /api/reservas/` y llama a `onReservaCreada` | HU-03, HU-07, HU-08 | `npx jest FormularioReserva -t "reserva válida"` |
 
 <!-- ===== Fin Reservas (Martín) ===== -->
 
