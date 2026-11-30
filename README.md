@@ -10,6 +10,8 @@ Asignatura: Programación de Aplicaciones — Prof. Luis Rojas Rubio.
 - React + TypeScript
 - Vite (herramienta para correr y compilar el proyecto)
 - CSS simple
+- Los datos vienen del back de Django + Django REST Framework (repo `inventarioBackend`), con `fetch`
+- Jest + React Testing Library para los tests
 
 ## Cómo correr el proyecto
 
@@ -44,7 +46,6 @@ src/
 ├── main.tsx       # punto de entrada
 ├── App.tsx        # componente principal
 ├── types/         # interfaces y tipos (Recurso, Reserva, Incidencia)
-├── data/          # datos de prueba mientras no haya backend
 ├── components/    # componentes reutilizables
 ├── pages/         # pantallas completas
 ├── services/      # funciones que leen/guardan datos
