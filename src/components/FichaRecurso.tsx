@@ -4,7 +4,7 @@
 // y cuántas unidades hay en cada estado.
 // Se abre al hacer clic en una tarjeta del inventario.
 // A la derecha muestra los formularios de cambio de estado, entrada y salida,
-// y debajo de los datos, el historial.
+// y debajo de los datos, el historial (solo encargado y departamento, RNF-08).
 // Los formularios solo los ve el encargado; los demás roles ven un aviso.
 // Cubre: HU-02 (ficha y cambio de estado), HU-06 (historial),
 //        HU-11 (aviso si la ubicación tiene problemas), RF-01, RF-10, RNF-03,
@@ -12,7 +12,7 @@
 
 import type { Recurso } from '../types/Recurso';
 import { useUsuario } from '../context/ContextoUsuario';
-import { puedeCambiarEstado } from '../utils/permisos';
+import { puedeCambiarEstado, puedeVerHistorial } from '../utils/permisos';
 import { textoCategoria, textoCampoOpcional } from '../utils/inventario';
 import { obtenerHistorialDeRecurso } from '../services/historialService';
 import AccionesRecurso from './AccionesRecurso';
@@ -123,13 +123,14 @@ function FichaRecurso(props: PropsFichaRecurso) {
             <TablaUnidadesSerie recurso={recurso} />
           </div>
 
-          {/* Historial de cambios de estado (HU-06), como en el mockup */}
-          <TablaHistorial historial={historial} />
+          {/* Historial de cambios de estado (HU-06), como en el mockup.
+              El docente no lo ve (RNF-08): el back no le entrega los movimientos. */}
+          {puedeVerHistorial(usuario.rol) && <TablaHistorial historial={historial} />}
         </div>
 
         {/* Columna derecha (RNF-03): solo el encargado edita el inventario.
-            Los demás roles ven los datos y el historial, pero en lugar
-            de los formularios aparece un aviso. */}
+            Los demás roles ven los datos (y el departamento, el historial),
+            pero en lugar de los formularios aparece un aviso. */}
         {puedeCambiarEstado(usuario.rol) && (
           <AccionesRecurso recurso={recurso} onCambio={props.onEstadoCambiado} />
         )}

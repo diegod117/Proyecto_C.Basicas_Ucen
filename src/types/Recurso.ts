@@ -14,7 +14,7 @@
 // Categoría del recurso (RF-08)
 // ------------------------------------------------------------------
 // Antes era una lista fija de 6 textos (un "tipo unión"). Ahora las
-// categorías se guardan en Firestore y el encargado agrega nuevas desde la
+// categorías se guardan en el back y el encargado agrega nuevas desde la
 // página "Configuración" (RNF-05), así que la categoría es un texto: la
 // CLAVE de una categoría de configuracionService (ej: 'instrumento').
 export type CategoriaRecurso = string;
@@ -95,6 +95,9 @@ export interface CantidadesPorEstado {
 // serie o de inventario, para saber exactamente cuál se dañó o está en
 // mantención. Ejemplo: { numero: 'FLK-0001', estado: 'disponible' }.
 export interface Unidad {
+  // id de Django (EVA3): el back lo pide para registrar un movimiento de ESTA
+  // unidad. Es opcional porque una unidad nueva no lo tiene hasta guardarse.
+  id?: number;
   numero: string; // número de serie o de inventario (no se repite dentro del recurso)
   estado: EstadoRecurso; // en qué estado está esta unidad en particular
 }

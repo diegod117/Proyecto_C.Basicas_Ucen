@@ -13,8 +13,7 @@ import {
   validarCambioEstado,
   textoResumenCambio,
 } from '../utils/cambioEstado';
-import { cambiarEstadoRecurso } from '../services/recursosService';
-import { useUsuario } from '../context/ContextoUsuario';
+import { cambiarEstadoRecurso } from '../services/cambioEstadoService';
 import './FormularioCambioEstado.css';
 
 interface PropsFormularioCambioEstado {
@@ -26,11 +25,9 @@ interface PropsFormularioCambioEstado {
 
 // Componente FormularioCambioEstado
 // Recibe: el recurso, la función para avisar que se guardó un cambio
-// El usuario conectado (su nombre queda en el historial, HU-06) lo lee con useUsuario().
+// El usuario que hizo el cambio no se envía: Django lo sabe por el token (EVA3).
 // Devuelve: el formulario "Cambiar estado".
 function FormularioCambioEstado(props: PropsFormularioCambioEstado) {
-  // El usuario conectado viene del contexto (ver context/ContextoUsuario.ts)
-  const usuario = useUsuario();
   const recurso = props.recurso;
 
   // Un useState por cada campo del formulario ("inputs controlados").
@@ -44,13 +41,13 @@ function FormularioCambioEstado(props: PropsFormularioCambioEstado) {
   const [mensajeError, setMensajeError] = useState('');
   // Mensaje verde que confirma el último cambio guardado
   const [mensajeExito, setMensajeExito] = useState('');
-  // true mientras se espera a Firestore: desactiva el botón para no guardar dos veces
+  // true mientras se espera al back: desactiva el botón para no guardar dos veces
   const [guardando, setGuardando] = useState(false);
 
   // guardarCambio
   // Recibe: el evento del formulario. No devuelve nada.
   // Valida los datos y, si están bien, guarda el cambio en el servicio.
-  // Es "async" porque el servicio guarda en Firestore y hay que esperarlo.
+  // Es "async" porque el servicio guarda en el back (Django) y hay que esperarlo.
   async function guardarCambio(evento: FormEvent) {
     // Por defecto, enviar un <form> recarga toda la página.
     // preventDefault() evita eso, para manejar el envío nosotros.
@@ -80,7 +77,7 @@ function FormularioCambioEstado(props: PropsFormularioCambioEstado) {
     }
 
     // El servicio cambia las cantidades Y registra el cambio en el historial.
-    // "await" espera a que Firestore responda antes de seguir.
+    // "await" espera a que el back responda antes de seguir.
     setGuardando(true);
     const seGuardo = await cambiarEstadoRecurso(
       recurso.id,
@@ -88,7 +85,6 @@ function FormularioCambioEstado(props: PropsFormularioCambioEstado) {
       estadoNuevo,
       cantidad,
       motivo,
-      usuario.nombre,
     );
     setGuardando(false);
     if (seGuardo) {

@@ -1,39 +1,32 @@
 // movimientosService.ts
-// Servicio de entradas, salidas y cambios de ubicación de un recurso: guarda
-// en Firestore el cambio del recurso y sus registros del historial.
+// Servicio de entradas, salidas y cambios de ubicación de un recurso.
+// Desde la EVA3 (J8) cada movimiento se manda a la API de Django
+// (POST /api/movimientos/): el back revisa las reglas, cambia las unidades o
+// las cantidades y crea el registro del historial, todo junto.
+// Después el front vuelve a pedir el recurso y su historial: así las cantidades
+// las calcula SIEMPRE Django y el front no puede quedar desfasado (plan-eva3).
 // Cubre: HU-14, RF-13 (entradas y salidas), HU-06 (quedan en el historial),
 //        HU-12 (las unidades nuevas llevan número de serie),
 //        HU-11, RF-10 (cambiar la ubicación)
-//
-// Está separado de recursosService.ts para que ese archivo no siga creciendo.
-// Igual que allá, primero se guarda en Firestore y, si salió bien, se
-// actualiza la copia en memoria (ver docs/plan-fase-3.md).
+// Los cambios de estado (HU-02) están en cambioEstadoService.ts, y lo común
+// (mandar los movimientos y volver a pedir el recurso) en registroMovimientos.ts.
 
-import type { Unidad, Ubicacion } from '../types/Recurso';
-import type { CambioEstado, TipoEntrada, TipoSalida } from '../types/CambioEstado';
-import type { EstadoRecurso } from '../types/Recurso';
-import { obtenerRecursoPorId, guardarCambioConHistorial } from './recursosService';
-import {
-  crearRegistroEntrada,
-  crearRegistroSalida,
-  crearRegistroCambioUbicacion,
-  asignarIdsSeguidos,
-  agregarRegistroAlLote,
-  agregarRegistroEnMemoria,
-} from './historialService';
-import { doc, writeBatch } from 'firebase/firestore';
-import { baseDatos } from './firebase';
-import { armarUnidades, contarUnidadesPorEstado } from '../utils/unidades';
-import { estadoNuevoDeSalida, textoSubtipo } from '../utils/historial';
+import type { Ubicacion, EstadoRecurso } from '../types/Recurso';
+import type { TipoEntrada, TipoSalida } from '../types/CambioEstado';
+import type { CuerpoMovimiento } from '../types/InventarioApi';
+import { pedirApi } from './api';
+import { obtenerRecursoPorId } from './recursosService';
+import { buscarIdSala } from './configuracionService';
+import { registrarMovimientos, buscarIdUnidad, actualizarRecursoEHistorial } from './registroMovimientos';
+import { textoSubtipo } from '../utils/historial';
 
 // registrarEntrada
 // Recibe: el id del recurso, el tipo de entrada, la cantidad, la fecha en que
-//         ocurrió, la observación (puede ir vacía), los números de serie de
-//         las unidades nuevas (solo si el recurso tiene unidades) y el
-//         nombre del usuario conectado.
+//         ocurrió, la observación (puede ir vacía) y los números de serie de las
+//         unidades nuevas (solo si el recurso tiene unidades).
 // Devuelve: una Promise<boolean>: true si se guardó, false si no.
-// Las unidades nuevas entran como "disponible" y suman al disponible (CA-14.1).
-// Si el recurso tiene unidades, deja un registro por cada una, con su número.
+// Las unidades nuevas entran como "disponible" (CA-14.1). Con unidades, se
+// manda un movimiento por cada número, así cada una queda en el historial.
 export async function registrarEntrada(
   idRecurso: number,
   tipo: TipoEntrada,
@@ -41,7 +34,6 @@ export async function registrarEntrada(
   fechaMovimiento: string,
   observacion: string,
   numerosNuevos: string[],
-  nombreUsuario: string,
 ): Promise<boolean> {
   const recurso = obtenerRecursoPorId(idRecurso);
   if (recurso === undefined || cantidad < 1) {
@@ -54,44 +46,29 @@ export async function registrarEntrada(
     motivo = textoSubtipo(tipo);
   }
 
-  const registros: CambioEstado[] = [];
-
+  const cuerpos: CuerpoMovimiento[] = [];
   if (recurso.unidades !== undefined) {
-    // Con unidades: se agrega una unidad por cada número y se recalculan las cantidades
-    const unidadesNuevas = armarUnidades(numerosNuevos.slice(0, cantidad));
-    const todasLasUnidades: Unidad[] = [];
-    for (const unidad of recurso.unidades) {
-      todasLasUnidades.push({ ...unidad });
+    for (const numero of numerosNuevos.slice(0, cantidad)) {
+      cuerpos.push({
+        tipo: 'entrada', recurso: idRecurso, subtipo: tipo, motivo: motivo,
+        fecha_movimiento: fechaMovimiento, numero_unidad_nueva: numero.trim(),
+      });
     }
-    for (const unidad of unidadesNuevas) {
-      todasLasUnidades.push(unidad);
-      registros.push(
-        crearRegistroEntrada(idRecurso, tipo, 1, motivo, nombreUsuario, fechaMovimiento, unidad.numero),
-      );
-    }
-    asignarIdsSeguidos(registros);
-    return guardarCambioConHistorial(
-      recurso,
-      contarUnidadesPorEstado(todasLasUnidades),
-      registros,
-      todasLasUnidades,
-    );
+  } else {
+    cuerpos.push({
+      tipo: 'entrada', recurso: idRecurso, subtipo: tipo, motivo: motivo,
+      fecha_movimiento: fechaMovimiento, cantidad: cantidad,
+    });
   }
-
-  // Sin unidades: solo sube la cantidad disponible
-  const nuevasCantidades = { ...recurso.cantidades };
-  nuevasCantidades.disponible = nuevasCantidades.disponible + cantidad;
-  registros.push(crearRegistroEntrada(idRecurso, tipo, cantidad, motivo, nombreUsuario, fechaMovimiento));
-  return guardarCambioConHistorial(recurso, nuevasCantidades, registros);
+  return registrarMovimientos(idRecurso, cuerpos);
 }
 
 // registrarSalida
 // Recibe: el id del recurso, el tipo de salida, los números de serie marcados
 //         (si el recurso tiene unidades), el estado de origen y la cantidad
-//         (si no tiene unidades), el motivo y el nombre del usuario conectado.
+//         (si no tiene unidades) y el motivo.
 // Devuelve: una Promise<boolean>: true si se guardó, false si no.
-// El daño reparable deja las unidades "en mantención" y el irreparable
-// "dado de baja" (CA-14.2). Cada salida queda en el historial (CA-14.3).
+// Django deja el daño reparable "en mantención" y el irreparable "dado de baja" (CA-14.2).
 export async function registrarSalida(
   idRecurso: number,
   tipo: TipoSalida,
@@ -99,66 +76,46 @@ export async function registrarSalida(
   estadoOrigen: EstadoRecurso,
   cantidad: number,
   motivo: string,
-  nombreUsuario: string,
 ): Promise<boolean> {
   const recurso = obtenerRecursoPorId(idRecurso);
   if (recurso === undefined) {
     return false;
   }
-  const estadoNuevo = estadoNuevoDeSalida(tipo);
-  const registros: CambioEstado[] = [];
 
+  const cuerpos: CuerpoMovimiento[] = [];
   if (recurso.unidades !== undefined) {
-    // Copiamos las unidades; las marcadas pasan al estado nuevo, cada una con su registro
-    const nuevasUnidades: Unidad[] = [];
-    for (const unidad of recurso.unidades) {
-      const copia = { ...unidad };
-      if (numerosMarcados.includes(unidad.numero)) {
-        registros.push(
-          crearRegistroSalida(idRecurso, tipo, unidad.estado, 1, motivo, nombreUsuario, unidad.numero),
-        );
-        copia.estado = estadoNuevo;
+    for (const numero of numerosMarcados) {
+      const idUnidad = buscarIdUnidad(idRecurso, numero);
+      if (idUnidad === undefined) {
+        return false; // ese número no existe en este recurso
       }
-      nuevasUnidades.push(copia);
+      cuerpos.push({ tipo: 'salida', recurso: idRecurso, subtipo: tipo, motivo: motivo, unidad: idUnidad });
     }
-    if (registros.length === 0 || registros.length !== numerosMarcados.length) {
-      return false; // no se marcó nada, o algún número no existe en este recurso
+    if (cuerpos.length === 0) {
+      return false; // no se marcó ninguna unidad
     }
-    asignarIdsSeguidos(registros);
-    return guardarCambioConHistorial(
-      recurso,
-      contarUnidadesPorEstado(nuevasUnidades),
-      registros,
-      nuevasUnidades,
-    );
+  } else {
+    cuerpos.push({
+      tipo: 'salida', recurso: idRecurso, subtipo: tipo, motivo: motivo,
+      estado_anterior: estadoOrigen, cantidad: cantidad,
+    });
   }
-
-  // Sin unidades: se mueve una cantidad del estado de origen al estado nuevo
-  if (cantidad < 1 || cantidad > recurso.cantidades[estadoOrigen]) {
-    return false;
-  }
-  const nuevasCantidades = { ...recurso.cantidades };
-  nuevasCantidades[estadoOrigen] = nuevasCantidades[estadoOrigen] - cantidad;
-  nuevasCantidades[estadoNuevo] = nuevasCantidades[estadoNuevo] + cantidad;
-  registros.push(crearRegistroSalida(idRecurso, tipo, estadoOrigen, cantidad, motivo, nombreUsuario));
-  return guardarCambioConHistorial(recurso, nuevasCantidades, registros);
+  return registrarMovimientos(idRecurso, cuerpos);
 }
 
 // cambiarUbicacion
-// Recibe: el id del recurso, la ubicación nueva (ya validada y con su código),
-//         el motivo (puede ir vacío) y el nombre del usuario conectado.
+// Recibe: el id del recurso, la ubicación nueva (ya validada) y el motivo (puede ir vacío).
 // Devuelve: una Promise<boolean>: true si se guardó, false si no.
-// Guarda en un solo lote la ubicación nueva del recurso y su registro del
-// historial con la ubicación anterior y la nueva (CA-11.3): se guardan los
-// dos o ninguno. Las cantidades, las unidades y las reservas no cambian.
+// Se edita el recurso con PATCH (solo los campos que cambian). Si la ubicación
+// cambió, Django deja solo el registro en el historial con la ubicación anterior,
+// la nueva y el motivo (CA-11.3). Las cantidades, unidades y reservas no cambian.
 export async function cambiarUbicacion(
   idRecurso: number,
   nuevaUbicacion: Ubicacion,
   motivo: string,
-  nombreUsuario: string,
 ): Promise<boolean> {
-  const recurso = obtenerRecursoPorId(idRecurso);
-  if (recurso === undefined) {
+  const idSala = buscarIdSala(nuevaUbicacion.torre + nuevaUbicacion.sala);
+  if (idSala === undefined) {
     return false;
   }
 
@@ -168,24 +125,18 @@ export async function cambiarUbicacion(
     motivoFinal = 'Cambio de ubicación';
   }
 
-  const registro = crearRegistroCambioUbicacion(
-    idRecurso, recurso.ubicacion.codigo, nuevaUbicacion.codigo, motivoFinal, nombreUsuario,
-  );
-
-  // Las dos escrituras van juntas: update cambia solo el campo "ubicacion" del recurso
-  const lote = writeBatch(baseDatos);
-  lote.update(doc(baseDatos, 'recursos', String(idRecurso)), { ubicacion: nuevaUbicacion });
-  agregarRegistroAlLote(lote, registro);
-
   try {
-    await lote.commit();
+    await pedirApi('/recursos/' + idRecurso + '/', 'PATCH', {
+      sala: idSala,
+      bodega: nuevaUbicacion.bodega,
+      mueble: nuevaUbicacion.mueble,
+      motivo: motivoFinal,
+    });
   } catch (error) {
-    console.error('Error al cambiar la ubicación en Firestore:', error);
-    return false; // no se guardó nada: la memoria queda como estaba
+    console.error('Error al cambiar la ubicación:', error);
+    return false;
   }
 
-  // Firestore aceptó: recién ahora actualizamos la copia en memoria
-  recurso.ubicacion = nuevaUbicacion;
-  agregarRegistroEnMemoria(registro);
+  await actualizarRecursoEHistorial(idRecurso);
   return true;
 }
