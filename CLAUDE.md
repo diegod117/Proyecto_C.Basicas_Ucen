@@ -14,7 +14,7 @@ El plan de esta etapa está en `docs/plan-fase-4.md`.
 Desde la fase 4, **Johann trabaja solo** en el repositorio (Diego y Martín no están haciendo cambios por ahora).
 
 Stack: **React + TypeScript con Vite**.
-Los datos se guardan en **Firebase** (Authentication + Firestore); `src/data/` solo tiene los datos de prueba que se suben la primera vez.
+Desde la EVA3 los datos se guardan en el **back de Django** (repo `inventarioBackend`): los servicios de `src/services/` le piden todo con `pedirApi` (`api.ts`) y la URL sale de `VITE_API_URL` (`config.ts`). Firebase ya no se usa (J12). Los datos de prueba los carga el back con `loaddata`.
 La navegación usa **React Router** (`react-router-dom`), porque lo exige la rúbrica de la EVA1.
 No agregues otro backend, base de datos ni librerías nuevas sin preguntar primero.
 
@@ -70,7 +70,6 @@ inventario-cs-basicas/
     ├── main.tsx               # Punto de entrada
     ├── App.tsx                # Rutas / navegación principal
     ├── types/                 # Interfaces y tipos (Recurso, Reserva, Incidencia...)
-    ├── data/                  # Datos de prueba mientras no haya backend
     ├── components/            # Componentes reutilizables (Boton, TablaRecursos...)
     ├── pages/                 # Pantallas completas (Inventario, Reservas, Incidencias...)
     ├── services/              # Funciones que leen/guardan datos
@@ -141,7 +140,7 @@ Johann trabaja solo, así que Git va **en automático**. Cada paso lo hace un ag
 Nunca:
 - `git push --force`, push directo a `main`, `git reset --hard` sobre algo ya subido, ni borrar ramas.
 - Merge sin el `APROBADO` del revisor o con conflictos.
-- Hacer commit de `.env`, claves de Firebase de servicio ni archivos de `node_modules`/`dist`.
+- Hacer commit de `.env`, claves o contraseñas, ni archivos de `node_modules`/`dist`.
 - Hacer commit con el build roto.
 
 Los IDs de la bitácora siguen con la letra **J** desde **J29** (el último fue J28).

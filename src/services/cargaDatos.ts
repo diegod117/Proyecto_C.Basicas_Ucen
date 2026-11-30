@@ -1,6 +1,5 @@
 // cargaDatos.ts
-// Descarga TODOS los datos al iniciar sesión. Desde la EVA3 vienen de la API
-// de Django; solo las reservas siguen en Firestore hasta que se conecten (M3).
+// Descarga TODOS los datos al iniciar sesión desde la API de Django (EVA3).
 // Cada servicio tiene su propia función para cargar (cargarRecursos,
 // cargarHistorial...). Este archivo solo las llama una tras otra, así
 // App.tsx no tiene que conocer cada servicio por separado.
@@ -46,21 +45,12 @@ async function cargarUnaVez(): Promise<string> {
     await cargarRecursos();
     await cargarHistorial();
     await cargarIncidencias();
+    await cargarReservas();
   } catch (error) {
     // console.error muestra el error técnico en la consola del navegador
     // (F12), para poder revisarlo. Al usuario le mostramos un mensaje simple.
     console.error('Error al cargar los datos desde el back:', error);
     return 'No se pudieron cargar los datos del inventario. Revisa tu conexión a internet.';
-  }
-
-  // TEMPORAL (EVA3): las reservas todavía se leen de Firestore, y desde J7 ya
-  // no hay sesión de Firebase, así que esa lectura puede fallar. Para que el
-  // resto de la app funcione, ese error solo se avisa en la consola.
-  // Se quita cuando reservasService use la API (M3).
-  try {
-    await cargarReservas();
-  } catch (error) {
-    console.error('No se pudieron cargar las reservas (todavía usan Firestore):', error);
   }
   return '';
 }
