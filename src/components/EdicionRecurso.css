@@ -1,0 +1,78 @@
+/* EdicionRecurso.css
+   Página "Editar recurso" (EVA3). Reusa las clases de FormularioNuevoRecurso.css
+   (.nuevo-recurso, .nuevo-recurso-campo...); aquí solo va lo propio.
+   Todos los colores usan var() de global.css. */
+
+/* Los dos formularios lado a lado en pantallas anchas; uno bajo el otro en el celular */
+.editar-recurso-columnas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--espacio-lg);
+  align-items: start;
+  margin-top: var(--espacio-md);
+}
+
+/* La tarjeta del formulario ocupa toda su columna (en "Agregar" tiene 720px máximo) */
+.editar-recurso-tarjeta {
+  max-width: none;
+}
+
+.editar-recurso-subtitulo {
+  margin: 0 0 var(--espacio-xs) 0;
+  font-size: 1.1rem;
+  color: var(--color-principal);
+}
+
+/* La observación es un texto largo: mismo estilo que los demás campos */
+.editar-recurso .nuevo-recurso-campo textarea {
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-texto);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-borde-sm);
+  background-color: var(--color-fondo);
+  resize: vertical;
+}
+
+.editar-recurso .nuevo-recurso-campo textarea:focus {
+  outline: none;
+  border-color: var(--color-principal);
+  background-color: var(--color-blanco);
+  box-shadow: 0 0 0 3px var(--color-principal-claro);
+}
+
+/* Un campo por estado, en columnas que se acomodan solas */
+.editar-recurso-cantidades {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--espacio-md);
+  margin-top: var(--espacio-md);
+}
+
+/* "Hoy: 12" bajo cada campo de cantidad */
+.editar-recurso-ayuda {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-texto-secundario);
+}
+
+.editar-recurso-total {
+  margin: var(--espacio-md) 0;
+  font-size: 14px;
+  color: var(--color-texto-secundario);
+}
+
+.editar-recurso-total strong {
+  color: var(--color-texto);
+}
+
+.editar-recurso-exito {
+  margin: var(--espacio-md) 0 0 0;
+  padding: var(--espacio-sm) 10px;
+  font-size: 13px;
+  color: var(--color-disponible);
+  background-color: #dcfce7;
+  border-radius: var(--radio-borde-sm);
+}

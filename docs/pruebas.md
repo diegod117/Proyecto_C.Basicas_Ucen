@@ -49,7 +49,7 @@ Cada integrante edita **solo su sección** (entre sus marcadores). Los tests van
 
 <!-- ===== Base y conexión (Johann) ===== -->
 
-### 3.1 Johann (J10) — 4 tests
+### 3.1 Johann (J10 y mejoras de la EVA3) — 28 tests
 
 | Archivo | Test | Qué prueba | Cubre | Comando para correrlo solo |
 |---|---|---|---|---|
@@ -57,6 +57,30 @@ Cada integrante edita **solo su sección** (entre sus marcadores). Los tests van
 | `src/services/api.test.ts` | si Django responde un error, lanza ErrorApi con su mensaje | Un 403 de Django lanza `ErrorApi` con el mensaje del back | Conexión front-back (J6), RNF-03 | `npx jest api.test -t "lanza ErrorApi"` |
 | `src/components/MensajeSinResultados.test.tsx` | muestra el texto de CA-01.4 | Se ve "No se encontraron recursos con esos filtros" | HU-01, CA-01.4 | `npx jest MensajeSinResultados -t "muestra el texto"` |
 | `src/components/MensajeSinResultados.test.tsx` | al hacer clic en "Limpiar filtros" llama a onLimpiarFiltros | El botón avisa a la página para limpiar los filtros | HU-01 | `npx jest MensajeSinResultados -t "llama a onLimpiarFiltros"` |
+| `src/utils/buscadorRecurso.test.ts` | con el texto vacío devuelve todos | Sin texto coinciden los 3 recursos | HU-03, HU-04 | `npx jest buscadorRecurso -t "texto vacío"` |
+| `src/utils/buscadorRecurso.test.ts` | no importan las mayúsculas ni las tildes | "TERMOMETRO" encuentra "Termómetro digital" | HU-03, HU-04 | `npx jest buscadorRecurso -t "mayúsculas ni las tildes"` |
+| `src/utils/buscadorRecurso.test.ts` | busca también por sala y categoría, con varias palabras en cualquier orden | "b307", "insumo" y "fluke multimetro" encuentran lo que corresponde | HU-03, HU-04 | `npx jest buscadorRecurso -t "sala y categoría"` |
+| `src/utils/buscadorRecurso.test.ts` | corta al máximo pero informa el total | Con máximo 2 devuelve 2 recursos y total 3 | HU-03, HU-04 | `npx jest buscadorRecurso -t "corta al máximo"` |
+| `src/utils/buscadorRecurso.test.ts` | sin coincidencias devuelve una lista vacía | "osciloscopio" no encuentra nada | HU-03, HU-04 | `npx jest buscadorRecurso -t "devuelve una lista vacía"` |
+| `src/components/BuscadorRecurso.test.tsx` | al escribir solo deja los recursos que coinciden | La lista muestra sala y disponibles, y al escribir "termometro" queda solo el termómetro | HU-03, HU-04 | `npx jest BuscadorRecurso -t "al escribir"` |
+| `src/components/BuscadorRecurso.test.tsx` | sin coincidencias muestra un aviso | Se ve "Ningún recurso coincide con..." | HU-03, HU-04 | `npx jest BuscadorRecurso -t "muestra un aviso"` |
+| `src/components/BuscadorRecurso.test.tsx` | al hacer clic en un resultado avisa su id | Elegir el termómetro llama a `onCambiar("2")` | HU-03, HU-04 | `npx jest BuscadorRecurso -t "avisa su id"` |
+| `src/components/BuscadorRecurso.test.tsx` | con un recurso elegido lo muestra, y "Cambiar" lo borra | Se ve el elegido sin la lista; "Cambiar" llama a `onCambiar("")` | HU-03, HU-04 | `npx jest BuscadorRecurso -t "Cambiar"` |
+| `src/components/TarjetaAlerta.test.tsx` | es un enlace a la ficha del recurso de la alerta | La tarjeta lleva a `/inventario/7` (presionar una alerta abre su recurso) | HU-05, HU-02 | `npx jest TarjetaAlerta -t "enlace a la ficha"` |
+| `src/utils/editarRecurso.test.ts` | llena el formulario con lo que tiene el recurso y deja vacío lo que no tiene | Nombre, marca y stock mínimo vienen del recurso; proveedor y fecha quedan vacíos | HU-02 | `npx jest editarRecurso -t "llena el formulario"` |
+| `src/utils/editarRecurso.test.ts` | acepta los datos actuales | Los datos del recurso pasan la validación | HU-02 | `npx jest editarRecurso -t "acepta los datos actuales"` |
+| `src/utils/editarRecurso.test.ts` | rechaza el nombre vacío, el stock negativo y la fecha futura | Cada caso da su mensaje de error | HU-02, HU-13, RF-12 | `npx jest editarRecurso -t "nombre vacío"` |
+| `src/utils/editarRecurso.test.ts` | un insumo solo puede pasar a categorías sin n° de serie | A un insumo se le ofrecen insumo y reactivo | RF-08, HU-12 | `npx jest editarRecurso -t "un insumo"` |
+| `src/utils/editarRecurso.test.ts` | un instrumento solo puede pasar a categorías con n° de serie | A un instrumento solo se le ofrece instrumento | RF-08, HU-12 | `npx jest editarRecurso -t "un instrumento"` |
+| `src/utils/editarRecurso.test.ts` | acepta cantidades distintas con motivo | 8 disponibles y 1 dañado con motivo es un ajuste válido | HU-06, RF-01 | `npx jest editarRecurso -t "cantidades distintas"` |
+| `src/utils/editarRecurso.test.ts` | rechaza números negativos, decimales o vacíos | "-1", "1.5" y "" dan error | RF-01 | `npx jest editarRecurso -t "negativos"` |
+| `src/utils/editarRecurso.test.ts` | rechaza si nada cambió o si falta el motivo | Sin cambios o sin motivo no se puede ajustar | HU-06 | `npx jest editarRecurso -t "nada cambió"` |
+| `src/components/FormularioAjusteCantidades.test.tsx` | parte con las cantidades de hoy y muestra el total nuevo al escribir | El campo Disponible parte en 10 y el total pasa a 9 | RF-01 | `npx jest FormularioAjusteCantidades -t "total nuevo"` |
+| `src/components/FormularioAjusteCantidades.test.tsx` | sin motivo avisa y no guarda | Muestra el aviso y no llama al servicio | HU-06 | `npx jest FormularioAjusteCantidades -t "sin motivo"` |
+| `src/components/FormularioAjusteCantidades.test.tsx` | con datos válidos manda las 5 cantidades y el motivo, y avisa a la página | `ajustarCantidades` recibe el id, las 5 cantidades y el motivo; se ve "Ajuste guardado" | HU-06, RF-01 | `npx jest FormularioAjusteCantidades -t "datos válidos"` |
+| `src/components/TarjetaRecurso.test.tsx` | sin onEditar no muestra el botón "Editar" | Los roles que no son encargado no ven el botón | RNF-03 | `npx jest TarjetaRecurso -t "sin onEditar"` |
+| `src/components/TarjetaRecurso.test.tsx` | "Editar" avisa el id y no abre la ficha | El botón llama a `onEditar(3)` y no a `onSeleccionar` | HU-02, RNF-03 | `npx jest TarjetaRecurso -t "avisa el id"` |
+| `src/components/TarjetaRecurso.test.tsx` | un clic en el resto de la tarjeta abre la ficha | Clic en el nombre llama a `onSeleccionar(3)` | HU-01, HU-02 | `npx jest TarjetaRecurso -t "resto de la tarjeta"` |
 
 <!-- ===== Fin Base y conexión (Johann) ===== -->
 

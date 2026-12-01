@@ -200,3 +200,9 @@
     margin-bottom: var(--espacio-sm);
   }
 }
+
+/* Botón "Editar" de la ficha (EVA3): a la derecha de la ruta de navegación */
+.ficha-boton-editar {
+  margin-left: auto;
+  text-decoration: none;
+}

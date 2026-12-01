@@ -102,9 +102,15 @@ export interface RecursoParaApi {
 // Lo que se manda en un POST a /api/movimientos/ (ver README del back, sección 5.2).
 // Los campos con "?" solo van en algunos tipos de movimiento.
 export interface CuerpoMovimiento {
-  tipo: 'cambio_estado' | 'entrada' | 'salida';
+  tipo: 'cambio_estado' | 'entrada' | 'salida' | 'ajuste';
   recurso: number;
   motivo: string;
+  // Las 5 cantidades reales de un ajuste de inventario (EVA3)
+  cantidad_disponible?: number;
+  cantidad_en_uso?: number;
+  cantidad_danado?: number;
+  cantidad_en_mantencion?: number;
+  cantidad_dado_de_baja?: number;
   unidad?: number; // id de la unidad (equipos e instrumentos)
   estado_anterior?: EstadoRecurso; // estado de origen (insumos, reactivos...)
   estado_nuevo?: EstadoRecurso;

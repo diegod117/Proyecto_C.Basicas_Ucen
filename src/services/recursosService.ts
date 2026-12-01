@@ -4,7 +4,8 @@
 // Cubre: HU-01, RF-02 (consultar el inventario),
 //        RNF-06 (desde la EVA3 los recursos se leen y se guardan en la API de Django, J8),
 //        agregar recursos nuevos desde la página de inventario,
-//        HU-16 (la carga desde Excel recarga la lista al terminar)
+//        HU-16 (la carga desde Excel recarga la lista al terminar),
+//        editar los datos de un recurso (botón "Editar", EVA3)
 // Los cambios de estado, entradas y salidas están en cambioEstadoService.ts y
 // movimientosService.ts: este archivo solo carga, entrega y agrega recursos.
 
@@ -17,6 +18,7 @@
 // si alguien cambia el estado de un recurso, todos ven el cambio.
 
 import type { Recurso, DatosNuevoRecurso } from '../types/Recurso';
+import type { DatosEdicionRecurso } from '../utils/editarRecurso';
 import type { RecursoApi } from '../types/InventarioApi';
 import { armarRecurso } from '../utils/nuevoRecurso';
 import { pedirApi, pedirTodasLasPaginas } from './api';
@@ -131,4 +133,48 @@ export async function agregarRecurso(datos: DatosNuevoRecurso): Promise<Recurso 
     console.error('Error al agregar el recurso:', error);
     return null;
   }
+}
+
+// editarRecurso
+// Recibe: el id del recurso y los datos del formulario "Editar" (ya validados).
+// Devuelve: una Promise<boolean>: true si el back guardó los cambios.
+// Se manda PATCH /api/recursos/{id}/ solo con los datos descriptivos: las
+// cantidades no van aquí, se corrigen con un ajuste (movimientosService) para
+// que queden en el historial. Los textos vacíos van como '' y el stock y la
+// fecha sin valor, como null (así los borra el back).
+export async function editarRecurso(id: number, datos: DatosEdicionRecurso): Promise<boolean> {
+  const categoria = obtenerCategoriaPorClave(datos.categoria);
+  if (categoria === undefined || categoria.id === undefined) {
+    console.error('No se encontró la categoría elegida.');
+    return false;
+  }
+
+  let stockMinimo: number | null = null;
+  if (datos.stockMinimoTexto.trim() !== '') {
+    stockMinimo = Number(datos.stockMinimoTexto);
+  }
+  let fecha: string | null = null;
+  if (datos.fechaAdquisicion !== '') {
+    fecha = datos.fechaAdquisicion;
+  }
+
+  try {
+    await pedirApi('/recursos/' + id + '/', 'PATCH', {
+      nombre: datos.nombre.trim(),
+      categoria: categoria.id,
+      marca: datos.marca.trim(),
+      proveedor: datos.proveedor.trim(),
+      numero_serie: datos.numeroSerie.trim(),
+      observacion: datos.observacion.trim(),
+      stock_minimo: stockMinimo,
+      fecha_adquisicion: fecha,
+    });
+  } catch (error) {
+    console.error('Error al editar el recurso:', error);
+    return false;
+  }
+
+  // Volvemos a pedir el recurso: así se ve exactamente lo que guardó Django
+  await recargarRecurso(id);
+  return true;
 }

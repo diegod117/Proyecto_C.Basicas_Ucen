@@ -1,7 +1,7 @@
 // DetalleCambioHistorial.tsx
 // Celda "Cambio" de la tabla del historial: dibuja el movimiento según su
-// tipo (cambio de estado, entrada, salida, cambio de ubicación, alta o
-// reposición antigua). Se separó de TablaHistorial.tsx para que ese
+// tipo (cambio de estado, entrada, salida, cambio de ubicación, alta,
+// ajuste de inventario o reposición antigua). Se separó de TablaHistorial.tsx para que ese
 // archivo no creciera con cada tipo nuevo.
 // Usa los estilos de TablaHistorial.css.
 // Cubre: HU-06 (CA-06.1), RF-13, RF-10
@@ -98,6 +98,17 @@ function DetalleCambioHistorial(props: PropsDetalleCambioHistorial) {
           {' '}
           ({cambio.cantidad}){textoUnidad}
         </span>
+      </>
+    );
+  }
+
+  // Ajuste de inventario (EVA3). Django manda las cantidades de antes y de después
+  // ya escritas. Ej: Ajuste: 10 disp. · 0 en uso... → 8 disp. · 0 en uso...
+  if (cambio.tipo === 'ajuste') {
+    return (
+      <>
+        <span className="tabla-historial-reposicion">Ajuste de inventario: </span>
+        {cambio.valorAnterior} {' → '} {cambio.valorNuevo}
       </>
     );
   }
