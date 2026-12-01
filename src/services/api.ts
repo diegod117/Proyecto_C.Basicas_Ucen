@@ -104,7 +104,7 @@ export async function pedirApi(
 
 // pedirTodasLasPaginas
 // Recibe: la ruta de un listado (ej: '/recursos/').
-// Devuelve: TODOS los elementos, juntando las páginas de 12 del back.
+// Devuelve: TODOS los elementos, juntando las páginas del back (de 18 en 18).
 // El front filtra y pagina en memoria, por eso necesita la lista completa.
 export async function pedirTodasLasPaginas(ruta: string): Promise<unknown[]> {
   const todos: unknown[] = [];
