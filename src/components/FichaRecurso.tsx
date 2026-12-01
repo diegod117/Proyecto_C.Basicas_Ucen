@@ -10,9 +10,10 @@
 //        HU-11 (aviso si la ubicación tiene problemas), RF-01, RF-10, RNF-03,
 //        RF-04 y RF-13 (entradas y salidas), RF-12 y HU-13 (fecha y antigüedad)
 
+import { Link } from 'react-router-dom';
 import type { Recurso } from '../types/Recurso';
 import { useUsuario } from '../context/ContextoUsuario';
-import { puedeCambiarEstado, puedeVerHistorial } from '../utils/permisos';
+import { puedeCambiarEstado, puedeEditarRecurso, puedeVerHistorial } from '../utils/permisos';
 import { textoCategoria, textoCampoOpcional } from '../utils/inventario';
 import { obtenerHistorialDeRecurso } from '../services/historialService';
 import AccionesRecurso from './AccionesRecurso';
@@ -58,6 +59,12 @@ function FichaRecurso(props: PropsFichaRecurso) {
         </button>
         <span className="ficha-ruta-separador">/</span>
         <span className="ficha-ruta-actual">{recurso.nombre}</span>
+        {/* Botón "Editar" (EVA3): datos y cantidades reales. Solo el encargado. */}
+        {puedeEditarRecurso(usuario.rol) && (
+          <Link to={'/inventario/' + recurso.id + '/editar'} className="boton-secundario ficha-boton-editar">
+            Editar
+          </Link>
+        )}
       </div>
 
       {/* Dos columnas: datos a la izquierda y formulario a la derecha */}

@@ -3,6 +3,8 @@
 // nombre, categoría, laboratorio, cantidad total y disponible,
 // y una etiqueta de color por cada estado que tenga unidades.
 // Al hacer clic en la tarjeta se abre la ficha del recurso (HU-02).
+// El encargado ve además un mini botón "Editar" (EVA3) que abre la página
+// para corregir los datos y las cantidades reales del recurso.
 // Cubre: HU-01, HU-02, RF-02 (cantidad operativa), RF-08 (categoría), RF-10 (ubicación)
 
 import type { Recurso } from '../types/Recurso';
@@ -24,6 +26,9 @@ interface PropsTarjetaRecurso {
   // recurso para que la página sepa CUÁL abrir. La tarjeta no abre la
   // ficha por sí sola: solo avisa, y la página decide qué hacer.
   onSeleccionar: (idRecurso: number) => void;
+  // Si viene, se muestra el botón "Editar" (solo el encargado, RNF-03).
+  // Es opcional: la página no lo pasa a los demás roles.
+  onEditar?: (idRecurso: number) => void;
 }
 
 // Componente TarjetaRecurso
@@ -60,6 +65,23 @@ function TarjetaRecurso(props: PropsTarjetaRecurso) {
       <div className="tarjeta-cabecera">
         <span className="tarjeta-categoria">{textoCategoria(recurso.categoria)}</span>
         <span className="tarjeta-codigo">{recurso.ubicacion.codigo}</span>
+        {props.onEditar !== undefined && (
+          <button
+            type="button"
+            className="tarjeta-boton-editar"
+            aria-label={'Editar ' + recurso.nombre}
+            onClick={(evento) => {
+              // stopPropagation: el clic NO sigue hacia la tarjeta, así no
+              // se abre la ficha además de la página de edición
+              evento.stopPropagation();
+              if (props.onEditar !== undefined) {
+                props.onEditar(recurso.id);
+              }
+            }}
+          >
+            Editar
+          </button>
+        )}
       </div>
 
       <div className="tarjeta-cuerpo">

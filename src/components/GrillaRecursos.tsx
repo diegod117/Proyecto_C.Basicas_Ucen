@@ -13,6 +13,8 @@ interface PropsGrillaRecursos {
   recursos: Recurso[];
   // Se llama al hacer clic en una tarjeta, con el id del recurso
   onSeleccionarRecurso: (idRecurso: number) => void;
+  // Botón "Editar" de cada tarjeta: solo llega si el usuario es el encargado
+  onEditarRecurso?: (idRecurso: number) => void;
   // Se llama al hacer clic en "Limpiar filtros" (cuando no hay resultados)
   onLimpiarFiltros: () => void;
 }
@@ -37,6 +39,7 @@ function GrillaRecursos(props: PropsGrillaRecursos) {
           key={recurso.id}
           recurso={recurso}
           onSeleccionar={props.onSeleccionarRecurso}
+          onEditar={props.onEditarRecurso}
         />
       ))}
     </div>
