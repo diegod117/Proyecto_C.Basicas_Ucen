@@ -60,7 +60,8 @@ beforeEach(() => {
 // Primero espera que llegue la lista de docentes (CampoDocentePresente la pide con useEffect).
 async function llenarFormulario() {
   await screen.findByRole('option', { name: 'Prof. Ana Morales' });
-  fireEvent.change(screen.getByLabelText('Recurso afectado'), { target: { value: '1' } });
+  fireEvent.change(screen.getByLabelText('Recurso afectado'), { target: { value: 'fluke' } });
+  fireEvent.click(screen.getByRole('button', { name: /Multímetro Fluke 87V/ }));
   fireEvent.change(screen.getByLabelText('Docente presente'), { target: { value: '2' } });
   fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'Se rompió la punta de prueba' } });
 }

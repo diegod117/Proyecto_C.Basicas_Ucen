@@ -6,12 +6,14 @@
 // Cubre: HU-04 (formulario de incidencia), RF-05 (registro de incidencia),
 // HU-10 (quién la registró lo guarda Django), HU-12 (unidad afectada)
 // EVA3 (D3): se guarda en /api/incidencias/ y el docente se elige de una lista.
+// EVA3: el recurso se elige con un buscador (BuscadorRecurso) en vez de un <select>.
 
 import { useState } from 'react';
 import { obtenerRecursos, obtenerRecursoPorId } from '../services/recursosService';
 import { agregarIncidencia } from '../services/incidenciasService';
 import CampoUnidadIncidencia from './CampoUnidadIncidencia';
 import CampoDocentePresente from './CampoDocentePresente';
+import BuscadorRecurso from './BuscadorRecurso';
 import './FormularioIncidencia.css';
 
 // Props que recibe el formulario desde la página.
@@ -25,7 +27,7 @@ interface PropsFormularioIncidencia {
 // Recibe: onIncidenciaRegistrada (función que avisa a la página que se registró)
 // Devuelve: el formulario con los campos de la incidencia.
 function FormularioIncidencia(props: PropsFormularioIncidencia) {
-  // Obtenemos la lista de recursos para llenar el <select>.
+  // Obtenemos la lista de recursos para el buscador.
   // Viene del servicio de Johann (recursosService).
   const recursos = obtenerRecursos();
 
@@ -132,25 +134,19 @@ function FormularioIncidencia(props: PropsFormularioIncidencia) {
         Registre un accidente o problema ocurrido en el laboratorio.
       </p>
 
-      {/* Campo 1: Recurso afectado (select con los recursos del inventario) */}
+      {/* Campo 1: Recurso afectado (buscador con los recursos del inventario) */}
       <div className="campo-formulario">
         <label htmlFor="campo-recurso">Recurso afectado</label>
-        <select
-          id="campo-recurso"
-          value={recursoId}
-          onChange={(evento) => {
-            setRecursoId(evento.target.value);
+        <BuscadorRecurso
+          idCampo="campo-recurso"
+          recursos={recursos}
+          recursoId={recursoId}
+          onCambiar={(idElegido) => {
+            setRecursoId(idElegido);
             // La unidad elegida era de otro recurso: se borra
             setUnidad('');
           }}
-        >
-          <option value="">-- Seleccione un recurso --</option>
-          {recursos.map((recurso) => (
-            <option key={recurso.id} value={recurso.id}>
-              {recurso.nombre}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       {/* Campo opcional: la unidad afectada, solo si el recurso tiene unidades (HU-12) */}
