@@ -15,3 +15,10 @@ import '@testing-library/jest-dom';
 jest.mock('../services/config', () => ({
   URL_API: 'http://api-de-prueba/api',
 }));
+
+// TextEncoder y TextDecoder existen en los navegadores y en Node, pero jsdom
+// no los trae. React Router 7 los usa al cargarse, así que sin esto cualquier
+// test que importe react-router-dom (ej. un componente con <Link>) falla antes
+// de empezar. Los tomamos del módulo 'util' de Node y los dejamos globales.
+import { TextEncoder, TextDecoder } from 'util';
+Object.assign(globalThis, { TextEncoder, TextDecoder });

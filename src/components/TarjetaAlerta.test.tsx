@@ -1,11 +1,15 @@
 // TarjetaAlerta.test.tsx
 // Test del componente TarjetaAlerta con React Testing Library (EVA3, D4).
 // Revisa que la tarjeta muestre el tipo, el mensaje, la fecha y la ubicación
-// que manda Django, y que tenga el color (la clase CSS) de su tipo.
+// que manda Django, que tenga el color (la clase CSS) de su tipo y que
+// presionarla lleve a la ficha del recurso.
+// TarjetaAlerta usa <Link>, que necesita un router: en el test va dentro de
+// MemoryRouter (un router que guarda la URL en memoria, sin navegador).
 // Correr solo este test: npx jest TarjetaAlerta
-// Cubre: HU-05 (panel de alertas), CA-05.2, EVA3 testing (D4)
+// Cubre: HU-05 (panel de alertas), CA-05.2, HU-02, EVA3 testing (D4)
 
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { Alerta } from '../types/Alerta';
 import TarjetaAlerta from './TarjetaAlerta';
 
@@ -23,7 +27,11 @@ const alertaPrueba: Alerta = {
 
 describe('TarjetaAlerta', () => {
   test('muestra el tipo, el mensaje, la fecha y la ubicación', () => {
-    render(<TarjetaAlerta alerta={alertaPrueba} />);
+    render(
+      <MemoryRouter>
+        <TarjetaAlerta alerta={alertaPrueba} />
+      </MemoryRouter>,
+    );
 
     // /Reposición/ es una expresión regular: busca el texto aunque tenga el ícono delante
     expect(screen.getByText(/Reposición/)).toBeInTheDocument();
@@ -33,5 +41,16 @@ describe('TarjetaAlerta', () => {
     expect(screen.getByText(/Sala B307/)).toBeInTheDocument();
     // <article> tiene el rol "article"; su clase le da el color de reposición
     expect(screen.getByRole('article')).toHaveClass('tarjeta-alerta-reposicion');
+  });
+
+  test('es un enlace a la ficha del recurso de la alerta', () => {
+    render(
+      <MemoryRouter>
+        <TarjetaAlerta alerta={alertaPrueba} />
+      </MemoryRouter>,
+    );
+
+    // recursoId es 7, así que debe llevar a /inventario/7
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/inventario/7');
   });
 });

@@ -30,6 +30,28 @@
   box-shadow: var(--sombra-elevada);
 }
 
+/* Enlace que envuelve la tarjeta: lleva a la ficha del recurso.
+   Quitamos el subrayado y el color azul de los enlaces para que la
+   tarjeta se vea igual que antes; height: 100% la estira en la grilla. */
+.tarjeta-alerta-enlace {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radio-borde);
+}
+
+.tarjeta-alerta-enlace .tarjeta-alerta {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* Al llegar con Tab se marca la tarjeta (accesibilidad con teclado) */
+.tarjeta-alerta-enlace:focus-visible {
+  outline: 2px solid var(--color-principal);
+  outline-offset: 2px;
+}
+
 /* =====================================================
    PARTES DE LA TARJETA
    ===================================================== */
@@ -71,12 +93,24 @@
   font-weight: 500;
 }
 
-/* Pie de la tarjeta: recurso afectado u otras notas */
+/* Pie de la tarjeta: ubicación a la izquierda y "Ver recurso" a la derecha */
 .tarjeta-alerta-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--espacio-sm);
+  margin-top: auto;
   padding-top: var(--espacio-sm);
   border-top: 1px dashed var(--color-borde);
   font-size: 0.8rem;
   color: var(--color-texto-secundario);
+}
+
+/* Pista de que la tarjeta se puede presionar */
+.tarjeta-alerta-ver {
+  font-weight: 600;
+  color: var(--color-principal);
+  white-space: nowrap;
 }
 
 /* =====================================================
