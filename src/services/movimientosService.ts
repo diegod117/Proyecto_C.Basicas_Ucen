@@ -7,11 +7,12 @@
 // las calcula SIEMPRE Django y el front no puede quedar desfasado (plan-eva3).
 // Cubre: HU-14, RF-13 (entradas y salidas), HU-06 (quedan en el historial),
 //        HU-12 (las unidades nuevas llevan número de serie),
-//        HU-11, RF-10 (cambiar la ubicación)
+//        HU-11, RF-10 (cambiar la ubicación),
+//        ajuste de inventario (botón "Editar", EVA3)
 // Los cambios de estado (HU-02) están en cambioEstadoService.ts, y lo común
 // (mandar los movimientos y volver a pedir el recurso) en registroMovimientos.ts.
 
-import type { Ubicacion, EstadoRecurso } from '../types/Recurso';
+import type { Ubicacion, EstadoRecurso, CantidadesPorEstado } from '../types/Recurso';
 import type { TipoEntrada, TipoSalida } from '../types/CambioEstado';
 import type { CuerpoMovimiento } from '../types/InventarioApi';
 import { pedirApi } from './api';
@@ -139,4 +140,30 @@ export async function cambiarUbicacion(
 
   await actualizarRecursoEHistorial(idRecurso);
   return true;
+}
+
+// ajustarCantidades
+// Recibe: el id del recurso, las cantidades reales de cada estado (ya validadas)
+//         y el motivo del ajuste.
+// Devuelve: una Promise<boolean>: true si se guardó, false si no.
+// Se usa al revisar el inventario real: el back deja el recurso con estas
+// cantidades y guarda en el historial las de antes y las de después.
+// Solo sirve para recursos SIN n° de serie (en los otros se cambia cada unidad).
+export async function ajustarCantidades(
+  idRecurso: number,
+  cantidades: CantidadesPorEstado,
+  motivo: string,
+): Promise<boolean> {
+  return registrarMovimientos(idRecurso, [
+    {
+      tipo: 'ajuste',
+      recurso: idRecurso,
+      motivo: motivo.trim(),
+      cantidad_disponible: cantidades.disponible,
+      cantidad_en_uso: cantidades.en_uso,
+      cantidad_danado: cantidades.danado,
+      cantidad_en_mantencion: cantidades.en_mantencion,
+      cantidad_dado_de_baja: cantidades.dado_de_baja,
+    },
+  ]);
 }

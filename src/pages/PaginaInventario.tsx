@@ -15,12 +15,13 @@ import FiltrosInventario from '../components/FiltrosInventario';
 import GrillaRecursos from '../components/GrillaRecursos';
 import Paginacion from '../components/Paginacion';
 import FichaSegunRuta from '../components/FichaSegunRuta';
+import EdicionSegunRuta from '../components/EdicionSegunRuta';
 import FormularioNuevoRecurso from '../components/FormularioNuevoRecurso';
 import EncabezadoInventario from '../components/EncabezadoInventario';
 import ContadorInventario from '../components/ContadorInventario';
 import { useUsuario } from '../context/ContextoUsuario';
 import { useFiltrosInventario } from '../hooks/useFiltrosInventario';
-import { puedeAgregarRecurso } from '../utils/permisos';
+import { puedeAgregarRecurso, puedeEditarRecurso } from '../utils/permisos';
 import './PaginaInventario.css';
 
 interface PropsPaginaInventario {
@@ -54,6 +55,20 @@ function PaginaInventario(props: PropsPaginaInventario) {
     navegar('/inventario/' + idRecurso);
     // Subimos al inicio de la página, por si el usuario estaba más abajo
     window.scrollTo(0, 0);
+  }
+
+  // abrirEdicion
+  // Recibe: el id del recurso del botón "Editar". Abre /inventario/<id>/editar (EVA3).
+  function abrirEdicion(idRecurso: number) {
+    navegar('/inventario/' + idRecurso + '/editar');
+    window.scrollTo(0, 0);
+  }
+
+  // Solo el encargado ve el botón "Editar" de las tarjetas (RNF-03):
+  // a los demás no se les pasa la función, y la tarjeta no dibuja el botón.
+  let alEditar: ((idRecurso: number) => void) | undefined = undefined;
+  if (puedeEditarRecurso(usuario.rol)) {
+    alEditar = abrirEdicion;
   }
 
   // volverAlListado
@@ -119,6 +134,7 @@ function PaginaInventario(props: PropsPaginaInventario) {
       <GrillaRecursos
         recursos={filtros.recursosDeLaPagina}
         onSeleccionarRecurso={abrirFicha}
+        onEditarRecurso={alEditar}
         onLimpiarFiltros={filtros.limpiarFiltros}
       />
 
@@ -137,6 +153,7 @@ function PaginaInventario(props: PropsPaginaInventario) {
           - "nuevo"    = /inventario/nuevo
           - ":idRecurso" = /inventario/3, /inventario/7... El ":" significa
             "esta parte cambia"; FichaSegunRuta la lee con useParams.
+          - ":idRecurso/editar" = /inventario/3/editar (botón "Editar", EVA3).
           React Router prefiere "nuevo" antes que ":idRecurso", porque un
           texto fijo le gana a uno que cambia. */}
       <Routes>
@@ -147,6 +164,10 @@ function PaginaInventario(props: PropsPaginaInventario) {
           element={
             <FichaSegunRuta onVolver={volverAlListado} onEstadoCambiado={props.onInventarioCambiado} />
           }
+        />
+        <Route
+          path=":idRecurso/editar"
+          element={<EdicionSegunRuta onCambio={props.onInventarioCambiado} />}
         />
       </Routes>
     </section>

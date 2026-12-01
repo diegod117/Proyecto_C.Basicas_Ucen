@@ -111,6 +111,18 @@ export function puedeCambiarUbicacion(rol: RolUsuario): boolean {
   }
 }
 
+// puedeEditarRecurso
+// Recibe: el rol del usuario.
+// Devuelve: true si ve el botón "Editar" de los recursos (datos y cantidades
+// reales, EVA3). Igual que el resto del inventario: solo el encargado (RNF-03).
+export function puedeEditarRecurso(rol: RolUsuario): boolean {
+  if (rol === 'encargado') {
+    return true;
+  } else {
+    return false;
+  }
+}
+
 // puedeReservar
 // Recibe: el rol del usuario.
 // Devuelve: true si puede reservar un recurso (HU-03).

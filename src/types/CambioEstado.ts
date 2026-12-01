@@ -14,6 +14,7 @@ import type { EstadoRecurso } from './Recurso';
 //   - 'salida': unidades que salen por daño reparable (a mantención) o irreparable (de baja).
 //   - 'cambio_ubicacion': el recurso se movió a otra torre, sala, bodega o mueble.
 //   - 'alta': el recurso se agregó al inventario con sus unidades iniciales.
+//   - 'ajuste': el encargado contó el recurso y corrigió sus cantidades (EVA3).
 //   - 'reposicion': registros ANTIGUOS de reposición. Los registros del historial
 //     no se pueden modificar (RNF-06), así que este tipo se sigue aceptando; los
 //     nuevos se guardan como 'entrada' con subtipo 'reposicion'.
@@ -23,6 +24,7 @@ export type TipoMovimiento =
   | 'salida'
   | 'cambio_ubicacion'
   | 'alta'
+  | 'ajuste'
   | 'reposicion';
 
 // Por qué entra una unidad (RF-13, CA-14.1)
