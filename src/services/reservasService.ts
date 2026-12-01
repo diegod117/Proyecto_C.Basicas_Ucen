@@ -11,6 +11,7 @@ import type { Usuario } from '../types/Usuario';
 import { puedeVerTodasLasReservas } from '../utils/permisos';
 import { pedirApi, pedirTodasLasPaginas } from './api';
 import { convertirReserva } from './adaptadorReserva';
+import { buscarIdSala } from './configuracionService';
 
 // Copia en memoria de las reservas que entrega Django.
 // Parte vacía y se llena al llamar a cargarReservas() al iniciar sesión.
@@ -100,16 +101,26 @@ export async function consultarDisponibilidad(
 // agregarReserva (HU-03)
 // Recibe: los datos de una reserva nueva sin su id.
 // Devuelve: nada. Envía POST /api/reservas/ y agrega la reserva creada en memoria.
+// El docente no se envía: el back pone al usuario conectado (perform_create).
 export async function agregarReserva(reservaSinId: Omit<Reserva, 'id'>): Promise<void> {
+  // El front guarda la sala por su código ("B206"), pero el back pide su id.
+  // Si no hay sala elegida (o no existe), se manda null: la sala es opcional.
+  let idSala: number | null = null;
+  if (reservaSinId.sala !== '') {
+    const idEncontrado = buscarIdSala(reservaSinId.sala);
+    if (idEncontrado !== undefined) {
+      idSala = idEncontrado;
+    }
+  }
+
   const respuesta = await pedirApi('/reservas/', 'POST', {
     recurso: reservaSinId.recursoId,
-    docente: reservaSinId.docente,
     fecha: reservaSinId.fecha,
     hora_inicio: reservaSinId.horaInicio,
     hora_fin: reservaSinId.horaFin,
     cantidad: reservaSinId.cantidad,
     asignatura: reservaSinId.asignatura,
-    sala: reservaSinId.sala,
+    sala: idSala,
   });
 
   if (respuesta !== null && typeof respuesta === 'object') {
