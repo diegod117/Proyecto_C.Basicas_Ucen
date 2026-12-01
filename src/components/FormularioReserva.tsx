@@ -2,6 +2,7 @@
 // Componente de formulario para reservar recursos del laboratorio.
 // Implementa el patrón de "formulario controlado" con React useState.
 // La sala se elige de una lista con solo las salas libres en ese horario.
+// El recurso se elige con un buscador (BuscadorRecurso, EVA3).
 // Cubre: HU-03 (reserva básica), HU-07 (cálculo disponibilidad), HU-08 (desactivar botón por falta de stock)
 // y RNF-03 (el docente reserva siempre a su propio nombre)
 
@@ -18,6 +19,7 @@ import {
 } from '../utils/disponibilidad';
 import { obtenerSalas } from '../services/configuracionService';
 import { useUsuario } from '../context/ContextoUsuario';
+import BuscadorRecurso from './BuscadorRecurso';
 import { puedeReservarAOtroDocente } from '../utils/permisos';
 import './FormularioReserva.css';
 
@@ -195,30 +197,25 @@ function FormularioReserva({ onReservaCreada }: FormularioReservaProps) {
         <div className="mensaje-exito">{mensajeExito}</div>
       )}
 
-      {/* Fila 1: Selector de recurso y nombre del docente */}
+      {/* Fila 1: Buscador del recurso (ocupa todo el ancho: los nombres son largos) */}
       <div className="grupo-campos">
         <div className="campo">
           <label htmlFor="campo-recurso">Recurso *</label>
-          <select
-            id="campo-recurso"
-            value={recursoId}
-            onChange={function (evento) {
-              setRecursoId(evento.target.value);
+          <BuscadorRecurso
+            idCampo="campo-recurso"
+            recursos={recursos}
+            recursoId={recursoId}
+            onCambiar={function (idElegido) {
+              setRecursoId(idElegido);
               setMensajeError('');
               setMensajeExito('');
             }}
-          >
-            <option value="">Seleccione un recurso</option>
-            {recursos.map(function (recurso) {
-              return (
-                <option key={recurso.id} value={recurso.id}>
-                  {recurso.nombre} ({recurso.ubicacion.codigo})
-                </option>
-              );
-            })}
-          </select>
+          />
         </div>
+      </div>
 
+      {/* Fila 2: Nombre del docente y fecha de la reserva */}
+      <div className="grupo-campos">
         <div className="campo">
           <label htmlFor="campo-docente">Docente *</label>
           <input
@@ -234,10 +231,7 @@ function FormularioReserva({ onReservaCreada }: FormularioReservaProps) {
             }}
           />
         </div>
-      </div>
 
-      {/* Fila 2: Fecha de la reserva */}
-      <div className="grupo-campos">
         <div className="campo">
           <label htmlFor="campo-fecha">Fecha *</label>
           <input

@@ -1,0 +1,95 @@
+/* BuscadorRecurso.css
+   Buscador de recursos de los formularios de reserva e incidencia (EVA3).
+   El campo de texto toma el estilo del formulario donde está (.campo input
+   o .campo-formulario input); aquí solo va la lista de resultados.
+   Todos los colores usan var() de global.css. */
+
+/* Recurso ya elegido: campo de solo lectura + botón "Cambiar" en la misma fila */
+.buscador-recurso-elegido {
+  display: flex;
+  gap: var(--espacio-sm);
+}
+
+.buscador-recurso-elegido input {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.buscador-recurso-cambiar {
+  padding: 0 var(--espacio-md);
+  border: 1.5px solid var(--color-principal);
+  border-radius: var(--radio-borde-sm);
+  background-color: var(--color-blanco);
+  color: var(--color-principal);
+  font-family: inherit;
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.buscador-recurso-cambiar:hover {
+  background-color: var(--color-principal-claro);
+}
+
+/* Lista de resultados: alto máximo con barra de desplazamiento propia,
+   para que no empuje el resto del formulario fuera de la pantalla */
+.buscador-recurso-lista {
+  list-style: none;
+  margin: var(--espacio-xs) 0 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-borde-sm);
+  background-color: var(--color-blanco);
+}
+
+.buscador-recurso-lista li + li {
+  border-top: 1px solid var(--color-borde);
+}
+
+/* Cada resultado es un botón que ocupa toda la fila */
+.buscador-recurso-opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: var(--espacio-sm) var(--espacio-md);
+  border: none;
+  background: none;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.buscador-recurso-opcion:hover,
+.buscador-recurso-opcion:focus-visible {
+  background-color: var(--color-principal-claro);
+  outline: none;
+}
+
+/* Hay nombres muy largos en la planilla: se cortan en 2 líneas con "..." */
+.buscador-recurso-nombre {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-texto);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.buscador-recurso-detalle {
+  font-size: 0.775rem;
+  color: var(--color-texto-secundario);
+}
+
+/* Avisos bajo la lista (sin resultados, o "mostrando 20 de 143") */
+.buscador-recurso-aviso {
+  margin: var(--espacio-xs) 0 0;
+  font-size: 0.775rem;
+  color: var(--color-texto-secundario);
+}

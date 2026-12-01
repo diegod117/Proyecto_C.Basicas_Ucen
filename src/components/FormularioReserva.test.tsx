@@ -90,7 +90,9 @@ describe('FormularioReserva', () => {
     const alCrear = jest.fn();
     renderizarFormulario(alCrear);
 
-    fireEvent.change(screen.getByLabelText('Recurso *'), { target: { value: '1' } });
+    // El recurso se busca escribiendo (sin tilde) y se elige con un clic
+    fireEvent.change(screen.getByLabelText('Recurso *'), { target: { value: 'multimetro' } });
+    fireEvent.click(screen.getByRole('button', { name: /Multímetro Fluke 87V/ }));
     fireEvent.change(screen.getByLabelText('Fecha *'), { target: { value: '2026-10-08' } });
     fireEvent.change(screen.getByLabelText('Hora inicio *'), { target: { value: '10:00' } });
     fireEvent.change(screen.getByLabelText('Hora fin *'), { target: { value: '11:30' } });
