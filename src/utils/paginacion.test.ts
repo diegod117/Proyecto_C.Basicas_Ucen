@@ -3,7 +3,7 @@
 // hay y qué recursos trae cada una (EVA3, D5).
 // Son funciones puras: no leen el reloj ni piden datos, así que no se simula nada.
 // Correr solo este test: npx jest paginacion
-// Cubre: HU-01, CA-01.3 (9 recursos por página), CA-01.4 (lista vacía), EVA3 testing (D5)
+// Cubre: HU-01, CA-01.3 (12 recursos por página desde la EVA3; eran 9), CA-01.4 (lista vacía), EVA3 testing (D5)
 
 import type { Recurso } from '../types/Recurso';
 import { RECURSOS_POR_PAGINA, calcularTotalPaginas, obtenerRecursosDePagina } from './paginacion';
@@ -38,9 +38,9 @@ function obtenerIds(lista: Recurso[]): number[] {
 
 describe('paginacion', () => {
   test('redondea hacia arriba el total de páginas', () => {
-    expect(calcularTotalPaginas(10, RECURSOS_POR_PAGINA)).toBe(2);
-    expect(calcularTotalPaginas(9, RECURSOS_POR_PAGINA)).toBe(1);
-    expect(calcularTotalPaginas(18, RECURSOS_POR_PAGINA)).toBe(2);
+    expect(calcularTotalPaginas(13, RECURSOS_POR_PAGINA)).toBe(2);
+    expect(calcularTotalPaginas(12, RECURSOS_POR_PAGINA)).toBe(1);
+    expect(calcularTotalPaginas(24, RECURSOS_POR_PAGINA)).toBe(2);
   });
 
   test('con la lista vacía hay 1 página y no trae recursos', () => {
@@ -49,15 +49,15 @@ describe('paginacion', () => {
     expect(obtenerRecursosDePagina([], 1, RECURSOS_POR_PAGINA)).toEqual([]);
   });
 
-  test('la primera página trae 9 y la última solo lo que sobra', () => {
-    const lista = crearListaRecursos(10);
+  test('la primera página trae 12 y la última solo lo que sobra', () => {
+    const lista = crearListaRecursos(13);
 
-    expect(obtenerIds(obtenerRecursosDePagina(lista, 1, RECURSOS_POR_PAGINA))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(obtenerIds(obtenerRecursosDePagina(lista, 2, RECURSOS_POR_PAGINA))).toEqual([10]);
+    expect(obtenerIds(obtenerRecursosDePagina(lista, 1, RECURSOS_POR_PAGINA))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(obtenerIds(obtenerRecursosDePagina(lista, 2, RECURSOS_POR_PAGINA))).toEqual([13]);
   });
 
   test('una página fuera de rango no trae recursos', () => {
-    // Con 10 recursos solo hay 2 páginas: la 3 no existe
-    expect(obtenerRecursosDePagina(crearListaRecursos(10), 3, RECURSOS_POR_PAGINA)).toEqual([]);
+    // Con 13 recursos solo hay 2 páginas: la 3 no existe
+    expect(obtenerRecursosDePagina(crearListaRecursos(13), 3, RECURSOS_POR_PAGINA)).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@
 // Página del inventario: muestra los recursos en una grilla de tarjetas,
 // para que el docente sepa qué hay y en qué cantidad operativa.
 // Se puede filtrar por nombre, categoría, laboratorio, estado y antigüedad, y el
-// listado se muestra de 9 en 9 (paginación).
+// listado se muestra de 12 en 12 (paginación).
 // Si ningún recurso cumple los filtros, muestra un mensaje para limpiarlos.
 // Tiene sus propias rutas (React Router), dentro de /inventario:
 //   /inventario         -> el listado con filtros y paginación
