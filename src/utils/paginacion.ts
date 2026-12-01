@@ -8,7 +8,8 @@ import type { Recurso } from '../types/Recurso';
 // Cuántos recursos se muestran en cada página del inventario.
 // Eran 9 (CA-01.3, grilla de 3 x 3). Desde la EVA3 son 12: con los ~150 recursos
 // de la planilla, 9 por página quedaba corto, y 12 se reparte parejo en filas de
-// 3 o 4 tarjetas (el back también pagina de 12 en 12).
+// 3 o 4 tarjetas. El back entrega páginas de 18, pero da igual: el front las
+// trae todas y aquí las vuelve a paginar de 12 en 12.
 export const RECURSOS_POR_PAGINA = 12;
 
 // calcularTotalPaginas
