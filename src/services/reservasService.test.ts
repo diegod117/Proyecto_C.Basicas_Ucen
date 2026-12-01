@@ -14,6 +14,12 @@ import {
   vaciarReservas,
 } from './reservasService';
 
+// La sala se elige por código ("B302") y el back pide su id: simulamos la
+// lista de salas de Configuración con B302 = id 7.
+jest.mock('./configuracionService', () => ({
+  buscarIdSala: (codigo: string) => (codigo === 'B302' ? 7 : undefined),
+}));
+
 function crearRespuesta(estado: number, texto: string) {
   return {
     ok: estado >= 200 && estado < 300,
@@ -109,6 +115,10 @@ describe('reservasService', () => {
 
     expect(obtenerReservas().length).toBe(1);
     expect(fetchFalso.mock.calls[0][1].method).toBe('POST');
+    // Se manda el id de la sala (no "B302") y no el docente (lo pone el back)
+    const cuerpo = JSON.parse(fetchFalso.mock.calls[0][1].body);
+    expect(cuerpo.sala).toBe(7);
+    expect(cuerpo.docente).toBeUndefined();
 
     const cancelada = await cancelarReserva(10);
 

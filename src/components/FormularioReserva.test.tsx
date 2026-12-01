@@ -25,7 +25,9 @@ jest.mock('../services/recursosService', () => {
 });
 
 jest.mock('../services/configuracionService', () => ({
-  obtenerSalas: () => [{ codigo: 'B302' }, { codigo: 'B307' }],
+  obtenerSalas: () => [{ id: 2, codigo: 'B302' }, { id: 7, codigo: 'B307' }],
+  // reservasService pide el id de la sala para enviarlo al back
+  buscarIdSala: (codigo: string) => (codigo === 'B302' ? 2 : 7),
 }));
 
 const docentePrueba: Usuario = {
